@@ -75,6 +75,12 @@ public static partial class WinSCard
     [DllImport("winscard.dll", SetLastError = true, CharSet = CharSet.Ansi)]
     public static extern uint SCardTransmit(IntPtr hCard, IntPtr pioSendPci, byte[] pbSendBuffer, uint cbSendLength, IntPtr pioRecvPci, byte[] pbRecvBuffer, ref uint pcbRecvLength);
 
+    [DllImport("winscard.dll", SetLastError = true, CharSet = CharSet.Ansi)]
+    public static extern uint SCardControl(IntPtr hCard, uint dwControlCode, byte[] pbSendBuffer, uint cbSendLength, byte[] pbRecvBuffer, uint cbRecvLength, out uint lpBytesReturned);
+
+    /// <summary>IOCTL_CCID_ESCAPE = SCARD_CTL_CODE(3500), used to send PC/SC escape commands.</summary>
+    public const uint IOCTL_CCID_ESCAPE = 0x003136B0;
+
     /// <summary>Enumerates connected smart-card readers, returned as individual names.</summary>
     public static List<string> ListReaders()
     {
@@ -178,6 +184,128 @@ public static partial class WinSCard
                 for (int i = 0; i < uidLen; i++)
                     sb.Append(recv[i].ToString("X2"));
                 return sb.ToString();
+            }
+            finally
+            {
+                SCardDisconnect(hCard, SCARD_LEAVE_CARD);
+            }
+        }
+        finally
+        {
+            SCardReleaseContext(ctx);
+        }
+    }
+
+    /// <summary>
+    /// Sets the ACR122U "buzzer output during card detection" pseudo-APDU
+    /// (FF 00 52 &lt;status&gt; 00). Prefers the PC/SC escape command (works without a card,
+    /// requires the CCID EscapeCommandEnable registry flag), then falls back to sending the
+    /// pseudo-APDU over SCardTransmit when a card is already present.
+    /// </summary>
+    /// <param name="readerName">The reader name to target.</param>
+    /// <param name="enabled"><see langword="true"/> to beep on card detection (default), <see langword="false"/> to mute.</param>
+    /// <returns>Whether the reader accepted the command, plus a human-readable detail string.</returns>
+    public static (bool ok, string message) SetCardDetectionBuzz(string readerName, bool enabled)
+    {
+        byte[] cmd = enabled
+            ? new byte[] { 0xFF, 0x00, 0x52, 0xFF, 0x00 }
+            : new byte[] { 0xFF, 0x00, 0x52, 0x00, 0x00 };
+
+        string action = enabled ? "enable" : "mute";
+
+        if (TryEscape(readerName, cmd, out uint escapeRc, out string escapeDetail))
+        {
+            return escapeRc == SCARD_S_SUCCESS
+                ? (true, $"card-detection buzzer {action}d via escape command")
+                : (false, $"escape command rejected ({escapeDetail})");
+        }
+
+        if (TryPseudoApdu(readerName, cmd, out string apduDetail))
+            return (true, $"card-detection buzzer {action}d via APDU{apduDetail}");
+
+        return (false, $"could not {action} the buzzer: {escapeDetail}; {apduDetail}");
+    }
+
+    private static bool TryEscape(string readerName, byte[] cmd, out uint rc, out string detail)
+    {
+        rc = 0;
+        detail = "PC/SC escape command unavailable";
+        IntPtr ctx = IntPtr.Zero;
+        if (SCardEstablishContext(SCARD_SCOPE_USER, IntPtr.Zero, IntPtr.Zero, out ctx) != SCARD_S_SUCCESS)
+            return false;
+
+        try
+        {
+            uint crec = SCardConnect(ctx, readerName, SCARD_SHARE_SHARED, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, out IntPtr hCard, out _);
+            if (crec != SCARD_S_SUCCESS)
+                return false;
+
+            try
+            {
+                byte[] recv = new byte[260];
+                rc = SCardControl(hCard, IOCTL_CCID_ESCAPE, cmd, (uint)cmd.Length, recv, (uint)recv.Length, out uint returned);
+                if (rc == SCARD_S_SUCCESS && returned >= 2)
+                    detail = $"SW {recv[returned - 2]:X2}{recv[returned - 1]:X2}";
+                else if (rc != SCARD_S_SUCCESS)
+                    detail = $"SCardControl failed (0x{rc:X8}) — PC/SC escape commands may be disabled (set EscapeCommandEnable=1 in the reader's Device Parameters registry key)";
+                return rc == SCARD_S_SUCCESS;
+            }
+            finally
+            {
+                SCardDisconnect(hCard, SCARD_LEAVE_CARD);
+            }
+        }
+        finally
+        {
+            SCardReleaseContext(ctx);
+        }
+    }
+
+    private static bool TryPseudoApdu(string readerName, byte[] cmd, out string detail)
+    {
+        detail = "no card present for APDU path";
+        IntPtr ctx = IntPtr.Zero;
+        if (SCardEstablishContext(SCARD_SCOPE_USER, IntPtr.Zero, IntPtr.Zero, out ctx) != SCARD_S_SUCCESS)
+            return false;
+
+        try
+        {
+            uint crec = SCardConnect(ctx, readerName, SCARD_SHARE_SHARED, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, out IntPtr hCard, out uint protocol);
+            if (crec == SCARD_E_NO_SMARTCARD)
+            {
+                detail = "no card on the reader";
+                return false;
+            }
+            if (crec != SCARD_S_SUCCESS)
+                return false;
+
+            try
+            {
+                var pci = new SCardIORequest
+                {
+                    dwProtocol = (protocol & SCARD_PROTOCOL_T0) != 0 ? SCARD_PROTOCOL_T0 : SCARD_PROTOCOL_T1,
+                    cbPciLength = (uint)Marshal.SizeOf<SCardIORequest>(),
+                };
+                byte[] recv = new byte[260];
+                uint recvLen = (uint)recv.Length;
+                IntPtr pPci = Marshal.AllocHGlobal(Marshal.SizeOf<SCardIORequest>());
+                try
+                {
+                    Marshal.StructureToPtr(pci, pPci, false);
+                    uint rc = SCardTransmit(hCard, pPci, cmd, (uint)cmd.Length, IntPtr.Zero, recv, ref recvLen);
+                    if (rc != SCARD_S_SUCCESS || recvLen < 2)
+                    {
+                        detail = $"APDU transmit failed (0x{rc:X8})";
+                        return false;
+                    }
+                    uint sw = (uint)((recv[recvLen - 2] << 8) | recv[recvLen - 1]);
+                    detail = $" (SW {sw:X4})";
+                    return sw == 0x9000;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(pPci);
+                }
             }
             finally
             {

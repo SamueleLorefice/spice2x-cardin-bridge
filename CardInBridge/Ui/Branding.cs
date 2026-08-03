@@ -58,6 +58,7 @@ public static class Branding
         table.AddRow("Reader", string.IsNullOrEmpty(cfg.Reader) ? "[grey]<auto>[/]" : Esc(cfg.Reader));
         table.AddRow("Player", cfg.Player == 0 ? "P1" : "P2");
         table.AddRow("Default code", string.IsNullOrEmpty(cfg.DefaultCode) ? "[grey]<none>[/]" : cfg.DefaultCode);
+        table.AddRow("Reader beep", cfg.MuteBuzzer ? "[yellow]muted[/]" : "[grey]on (default)[/]");
         table.AddRow("Mappings", cfg.Cards.Count.ToString());
 
         AnsiConsole.Write(table);

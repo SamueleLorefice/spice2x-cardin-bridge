@@ -28,6 +28,9 @@ public sealed class BridgeConfig
     /// <summary>If non-empty and a tapped card has no mapping, insert this code instead.</summary>
     public string DefaultCode { get; set; } = "";
 
+    /// <summary>When true, the bridge tells the reader to stay silent on card detection.</summary>
+    public bool MuteBuzzer { get; set; }
+
     public List<CardEntry> Cards { get; set; } = new();
 
     private static readonly JsonSerializerOptions JsonOptions = new()

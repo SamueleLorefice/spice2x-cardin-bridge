@@ -40,7 +40,17 @@ public sealed class BridgeSession
         _log($"API    : {_cfg.ApiHost}:{_cfg.ApiPort}{(password.Length == 0 ? "" : " (password set)")}");
         _log($"Player : {(_cfg.Player == 0 ? "P1" : "P2")}");
         _log($"Cards  : {_cfg.Cards.Count} mapped, default={(string.IsNullOrEmpty(_cfg.DefaultCode) ? "<none>" : _cfg.DefaultCode)}");
+        _log($"Buzzer : {(_cfg.MuteBuzzer ? "[yellow]muted[/]" : "[grey]on (default)[/]")}");
         _log("");
+
+        if (_cfg.MuteBuzzer)
+        {
+            var (ok, detail) = WinSCard.SetCardDetectionBuzz(reader, enabled: false);
+            _log(ok
+                ? $"[green]{detail}[/]"
+                : $"[yellow]{detail}[/]");
+            _log("");
+        }
         _log("Bridge running. [bold]Tap a card[/] on the reader. Ctrl+C to stop.");
 
         using var monitor = new CardMonitor(reader, _log);

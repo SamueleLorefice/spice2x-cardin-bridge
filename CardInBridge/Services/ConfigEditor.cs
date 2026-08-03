@@ -31,6 +31,12 @@ public static class ConfigEditor
                 .AddChoices(0, 1)
                 .UseConverter(p => p == 0 ? "P1" : "P2"));
 
+        cfg.MuteBuzzer = AnsiConsole.Prompt(
+            new SelectionPrompt<bool>()
+                .Title("Reader beep on card detection")
+                .AddChoices(true, false)
+                .UseConverter(m => m ? "Mute (silent)" : "On (default beep)"));
+
         string currentDefault = cfg.DefaultCode;
         string defaultLabel = string.IsNullOrEmpty(currentDefault) ? "<none>" : currentDefault;
         string defaultCode = AnsiConsole.Prompt(

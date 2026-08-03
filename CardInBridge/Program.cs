@@ -21,6 +21,7 @@ app.Configure(config =>
     config.AddCommand<RemoveCommand>("remove");
     config.AddCommand<SettingsCommand>("settings");
     config.AddCommand<SelftestCommand>("selftest");
+    config.AddCommand<BuzzCommand>("buzz");
 });
 
 return await app.RunAsync(args);
