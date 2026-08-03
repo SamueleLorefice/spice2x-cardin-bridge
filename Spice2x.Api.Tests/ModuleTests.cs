@@ -30,6 +30,44 @@ public class ModuleTests
     }
 
     [Fact]
+    public async Task Coin_Set_SendsAmount()
+    {
+        await using var server = new FakeSpiceServer(_ => new WireResponse());
+        var client = new SpiceClient("127.0.0.1", server.Port);
+
+        await client.Coin.SetAsync(9);
+
+        Assert.Equal("coin", server.LastRequest.Module);
+        Assert.Equal("set", server.LastRequest.Function);
+        Assert.Equal(9, Convert.ToInt32(server.LastRequest.Params[0]));
+    }
+
+    [Fact]
+    public async Task Coin_Blocker_Get_And_Set()
+    {
+        await using var server = new FakeSpiceServer(req => req.Function == "blocker_get"
+            ? new WireResponse { Data = new object?[] { true } }
+            : new WireResponse());
+        var client = new SpiceClient("127.0.0.1", server.Port);
+
+        Assert.True(await client.Coin.BlockerGetAsync());
+        Assert.Equal("coin", server.LastRequest.Module);
+        Assert.Equal("blocker_get", server.LastRequest.Function);
+
+        await client.Coin.BlockerSetAsync(false);
+        Assert.Equal("blocker_set", server.LastRequest.Function);
+        Assert.Equal(false, server.LastRequest.Params[0]);
+    }
+
+    [Fact]
+    public async Task Coin_BlockerGet_False()
+    {
+        await using var server = new FakeSpiceServer(_ => new WireResponse { Data = new object?[] { false } });
+        var client = new SpiceClient("127.0.0.1", server.Port);
+        Assert.False(await client.Coin.BlockerGetAsync());
+    }
+
+    [Fact]
     public async Task Info_Launcher_ParsesTypedModel()
     {
         await using var server = new FakeSpiceServer(_ => new WireResponse
@@ -65,6 +103,7 @@ public class ModuleTests
         Assert.Equal("LDJ", avs.Model);
         Assert.Equal("J", avs.Destination);
         Assert.Equal("B", avs.Specification);
+        Assert.Equal("A", avs.Revision);
         Assert.Equal("2017082800", avs.Extension);
     }
 
@@ -84,6 +123,10 @@ public class ModuleTests
         var mem = await client.Info.GetMemoryAsync();
 
         Assert.Equal(1UL, mem.TotalVirtual);
+        Assert.Equal(2UL, mem.UsedVirtual);
+        Assert.Equal(3UL, mem.BytesVirtual);
+        Assert.Equal(4UL, mem.TotalPhysical);
+        Assert.Equal(5UL, mem.UsedPhysical);
         Assert.Equal(6UL, mem.BytesPhysical);
     }
 

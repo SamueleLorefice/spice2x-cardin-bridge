@@ -3,8 +3,10 @@ using System.Text.RegularExpressions;
 namespace Spice2x.Api.Modules;
 
 /// <summary><c>card</c> module — insert a card into the game reader slot.</summary>
-public sealed partial class CardModule : ModuleBase
+public sealed class CardModule : ModuleBase
 {
+    private static readonly Regex CardIdPattern = new("^[0-9A-Fa-f]{16}$", RegexOptions.Compiled);
+
     internal CardModule(SpiceClient client) : base(client) { }
 
     /// <summary>
@@ -18,12 +20,9 @@ public sealed partial class CardModule : ModuleBase
     {
         if (index is not 0 and not 1)
             throw new ArgumentOutOfRangeException(nameof(index), index, "reader slot must be 0 (P1) or 1 (P2)");
-        if (!CardIdPattern().IsMatch(cardId))
+        if (!CardIdPattern.IsMatch(cardId))
             throw new ArgumentException("cardId must be exactly 16 hexadecimal characters.", nameof(cardId));
 
         await Client.CallAsync("card", "insert", new object?[] { index, cardId.ToUpperInvariant() }, ct);
     }
-
-    [GeneratedRegex("^[0-9A-Fa-f]{16}$")]
-    private static partial Regex CardIdPattern();
 }

@@ -46,7 +46,7 @@ public sealed class AnalogsModule : ModuleBase
 
     internal static string GetString(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString() ?? ""
+            ? value.GetString()!
             : "";
 
     internal static double GetDouble(JsonElement item, string name) =>

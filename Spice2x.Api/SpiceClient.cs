@@ -39,6 +39,8 @@ public sealed class SpiceClient : IAsyncDisposable
     private readonly string _host;
     private readonly int _port;
     private readonly string? _password;
+    private readonly Func<string, int, CancellationToken, Task>? _connector;
+    private readonly TimeSpan _connectTimeout;
 
     private TcpClient? _client;
     private NetworkStream? _stream;
@@ -60,10 +62,26 @@ public sealed class SpiceClient : IAsyncDisposable
 
     /// <summary>Initializes a client. The server is contacted lazily on the first call.</summary>
     public SpiceClient(string host = "127.0.0.1", int port = 1337, string? password = null)
+        : this(host, port, password, null, TimeSpan.FromSeconds(5))
+    {
+    }
+
+    /// <summary>
+    /// Test seam: lets tests control the connection establishment (and its timeout) so the
+    /// connect-timeout path can be exercised deterministically.
+    /// </summary>
+    internal SpiceClient(
+        string host,
+        int port,
+        string? password,
+        Func<string, int, CancellationToken, Task>? connector,
+        TimeSpan connectTimeout)
     {
         _host = host;
         _port = port;
         _password = password;
+        _connector = connector;
+        _connectTimeout = connectTimeout;
     }
 
     /// <summary>Card module (insert).</summary>
@@ -168,7 +186,7 @@ public sealed class SpiceClient : IAsyncDisposable
                 var list = new List<string>();
                 foreach (var e in errors.EnumerateArray())
                     if (e.ValueKind == JsonValueKind.String)
-                        list.Add(e.GetString() ?? "");
+                        list.Add(e.GetString()!);
                 response.Errors = list;
             }
 
@@ -186,14 +204,31 @@ public sealed class SpiceClient : IAsyncDisposable
 
             return response;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException && ex is not SpiceConnectionException)
+        catch (OperationCanceledException)
         {
             MarkDisconnected();
-            if (ex is SocketException or IOException)
-                throw new SpiceConnectionException("failed talking to the spice2x API", ex);
             throw;
         }
+        catch (SpiceConnectionException)
+        {
+            MarkDisconnected();
+            throw;
+        }
+        catch (Exception ex)
+        {
+            MarkDisconnected();
+            throw WrapTransportException(ex);
+        }
     }
+
+    /// <summary>
+    /// Classifies transport failures: socket/IO errors are wrapped in a
+    /// <see cref="SpiceConnectionException"/>, anything else propagates unchanged.
+    /// </summary>
+    internal static Exception WrapTransportException(Exception ex) =>
+        ex is SocketException or IOException
+            ? new SpiceConnectionException("failed talking to the spice2x API", ex)
+            : ex;
 
     /// <summary>
     /// Sends a <c>control.session_refresh</c> request and applies the returned session
@@ -204,7 +239,7 @@ public sealed class SpiceClient : IAsyncDisposable
     {
         var response = await CallAsync("control", "session_refresh", null, ct);
         string password = response.Data.Count > 0 && response.Data[0].ValueKind == JsonValueKind.String
-            ? response.Data[0].GetString() ?? ""
+            ? response.Data[0].GetString()!
             : "";
         if (!string.IsNullOrEmpty(password))
             _rc4 = new SpiceRc4(password);
@@ -240,14 +275,21 @@ public sealed class SpiceClient : IAsyncDisposable
 
         var client = new TcpClient();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        timeout.CancelAfter(_connectTimeout);
         try
         {
-            await client.ConnectAsync(_host, _port, timeout.Token);
+            if (_connector is not null)
+                await _connector(_host, _port, timeout.Token);
+            else
+                await client.ConnectAsync(_host, _port, timeout.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new SpiceConnectionException($"timed out connecting to {_host}:{_port}");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (SocketException ex)
         {

@@ -15,7 +15,7 @@ public sealed class MemoryModule : ModuleBase
     public async Task<string> ReadAsync(string dllName, int offset, int size, CancellationToken ct = default)
     {
         var response = await Client.CallAsync("memory", "read", new object?[] { dllName, offset, size }, ct);
-        return FirstElement(response).GetString() ?? "";
+        return FirstElement(response).GetString()!;
     }
 
     /// <summary>

@@ -8,7 +8,7 @@ namespace Spice2x.Api.Tests;
 /// <summary>A request as received on the wire by the fake server.</summary>
 public sealed record WireRequest(long Id, string Module, string Function, object?[] Params);
 
-/// <summary>A response the fake server will send back.</summary>
+/// <summary>A structured response the fake server will serialize back.</summary>
 public sealed class WireResponse
 {
     public long Id { get; set; }
@@ -26,22 +26,33 @@ public sealed class WireResponse
     }
 }
 
+/// <summary>Sentinels a handler may return to control the wire behavior beyond normal replies.</summary>
+public static class FakeWire
+{
+    /// <summary>Close the connection without sending any response.</summary>
+    public static readonly object Close = new();
+
+    /// <summary>Abort the connection with a TCP reset (no graceful close).</summary>
+    public static readonly object Reset = new();
+}
+
 /// <summary>
 /// An in-proc spice2x API server speaking the real wire protocol (JSON + NUL framing,
 /// optional streaming RC4). Records every request for assertions and replies via a handler.
+/// A handler may return a <see cref="WireResponse"/>, a raw JSON <see cref="string"/>,
+/// <see cref="FakeWire.Close"/> or <see cref="FakeWire.Reset"/>.
 /// </summary>
 public sealed class FakeSpiceServer : IAsyncDisposable
 {
     private readonly TcpListener _listener;
-    private readonly Func<WireRequest, WireResponse> _handler;
+    private readonly Func<WireRequest, object?> _handler;
     private readonly string? _password;
     private readonly CancellationTokenSource _cts = new();
     private readonly Task _loop;
     private readonly List<WireRequest> _requests = new();
-    private readonly List<string> _rawJson = new();
     private readonly object _gate = new();
 
-    public FakeSpiceServer(Func<WireRequest, WireResponse> handler, string? password = null)
+    public FakeSpiceServer(Func<WireRequest, object?> handler, string? password = null)
     {
         _handler = handler;
         _password = string.IsNullOrEmpty(password) ? null : password;
@@ -63,8 +74,6 @@ public sealed class FakeSpiceServer : IAsyncDisposable
     }
 
     public WireRequest LastRequest => Requests.Count == 0 ? throw new InvalidOperationException("no request received") : Requests[^1];
-
-    public string LastRawJson => _rawJson.Count == 0 ? throw new InvalidOperationException("no request received") : _rawJson[^1];
 
     private async Task AcceptLoop()
     {
@@ -129,16 +138,37 @@ public sealed class FakeSpiceServer : IAsyncDisposable
                         ? ps.EnumerateArray().Select(ToObject).ToArray()
                         : Array.Empty<object?>());
 
-            lock (_gate)
-            {
-                _requests.Add(req);
-                _rawJson.Add(json);
-            }
+                lock (_gate)
+                    _requests.Add(req);
 
-                var response = _handler(req);
-                response.Id = req.Id;
+                object? result = _handler(req);
 
-                byte[] payload = Encoding.UTF8.GetBytes(response.ToJson());
+                byte[] payload;
+                string? sessionPassword = null;
+                switch (result)
+                {
+                    case WireResponse response:
+                        if (response.Id == 0)
+                            response.Id = req.Id;
+                        payload = Encoding.UTF8.GetBytes(response.ToJson());
+                        if (req.Function == "session_refresh" && response.Data is { Length: > 0 } && response.Data[0] is string p)
+                            sessionPassword = p;
+                        break;
+                    case string raw:
+                        payload = Encoding.UTF8.GetBytes(raw);
+                        break;
+                    case null:
+                        return; // close without responding
+                    case object _ when ReferenceEquals(result, FakeWire.Close):
+                        return;
+                    case object _ when ReferenceEquals(result, FakeWire.Reset):
+                        client.Client.LingerState = new LingerOption(true, 0);
+                        client.Client.Shutdown(SocketShutdown.Both);
+                        return;
+                    default:
+                        throw new InvalidOperationException($"unsupported handler result: {result.GetType()}");
+                }
+
                 byte[] wire = new byte[payload.Length + 1];
                 Buffer.BlockCopy(payload, 0, wire, 0, payload.Length);
                 if (cipher is not null)
@@ -146,18 +176,27 @@ public sealed class FakeSpiceServer : IAsyncDisposable
 
                 await stream.WriteAsync(wire, ct);
                 await stream.FlushAsync(ct);
+
+                // The session_refresh response is sent under the old key; afterwards both
+                // sides switch to the new session password (matching the real protocol).
+                if (sessionPassword is not null)
+                    cipher = new TestRc4(System.Text.Encoding.UTF8.GetBytes(sessionPassword));
             }
         }
     }
 
     private static object? ToObject(JsonElement e) => e.ValueKind switch
     {
-        JsonValueKind.Number => e.TryGetInt64(out var l) ? l
-            : e.TryGetUInt64(out var ul) ? ul
-            : e.GetDouble(),
+        // Each arm must be cast to object explicitly: the raw conditional would otherwise
+        // unify long/ulong/double to double and box every number as a double.
+        JsonValueKind.Number => e.TryGetInt64(out var l) ? (object)l
+            : e.TryGetUInt64(out var ul) ? (object)ul
+            : (object)e.GetDouble(),
         JsonValueKind.True => true,
         JsonValueKind.False => false,
         JsonValueKind.String => e.GetString(),
+        JsonValueKind.Array => e.EnumerateArray().Select(ToObject).ToArray(),
+        JsonValueKind.Object => e.EnumerateObject().ToDictionary(p => p.Name, p => ToObject(p.Value)),
         _ => null,
     };
 
