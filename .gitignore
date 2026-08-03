@@ -1,0 +1,11 @@
+## .NET build output
+bin/
+obj/
+*.user
+
+## JetBrains IDE
+.idea/
+*.sln.iml
+
+## Bridge runtime config (contains card mappings + codes - do not commit)
+cardmap.json
