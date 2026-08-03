@@ -1,0 +1,24 @@
+{
+  "profiles": {
+    "Menu": {
+      "commandName": "Project",
+      "commandLineArgs": ""
+    },
+    "Bridge": {
+      "commandName": "Project",
+      "commandLineArgs": "bridge"
+    },
+    "Settings": {
+      "commandName": "Project",
+      "commandLineArgs": "settings"
+    },
+    "Scan": {
+      "commandName": "Project",
+      "commandLineArgs": "scan"
+    },
+    "Map": {
+      "commandName": "Project",
+      "commandLineArgs": "map"
+    }
+  }
+}

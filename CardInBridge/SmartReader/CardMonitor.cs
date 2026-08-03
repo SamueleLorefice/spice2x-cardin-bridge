@@ -1,42 +1,47 @@
-namespace CardInBridge;
+using System.Runtime.InteropServices;
 
-/// <summary>Monitors a PC/SC reader for card present/removed transitions.</summary>
-internal sealed class CardMonitor : IDisposable
+namespace CardInBridge.SmartReader;
+
+/// <summary>
+/// Monitors a PC/SC reader for card present/removed transitions. Every transition is
+/// reported through a log sink so the bridge UI can show what the reader is doing, and
+/// <paramref name="onCard"/> fires once per tap with the card UID (hex, may be null if the
+/// UID could not be read).
+/// </summary>
+public sealed class CardMonitor : IDisposable
 {
     private readonly string _reader;
     private readonly IntPtr _context;
-    private readonly TimeSpan _timeout = TimeSpan.FromMilliseconds(1000);
+    private readonly Action<string> _log;
+    private readonly TimeSpan _pollTimeout = TimeSpan.FromMilliseconds(1000);
     private readonly CancellationTokenSource _cts = new();
 
     private IntPtr _readerNamePtr;
     private WinSCard.SCardReaderState _state;
     private bool _lastPresent;
 
-    public CardMonitor(string reader)
+    public CardMonitor(string reader, Action<string> log)
     {
         _reader = reader;
+        _log = log;
 
         uint rc = WinSCard.SCardEstablishContext(WinSCard.SCARD_SCOPE_USER, IntPtr.Zero, IntPtr.Zero, out _context);
         if (rc != WinSCard.SCARD_S_SUCCESS)
-            throw new Exception($"SCardEstablishContext failed: 0x{rc:X8}");
+            throw new InvalidOperationException($"SCardEstablishContext failed: 0x{rc:X8}");
     }
 
     public string Reader => _reader;
 
-    /// <summary>
-    /// Runs until the monitor is disposed. Fires <paramref name="onCard"/> when a card is
-    /// tapped (with its UID hex, which may be null if the UID could not be read).
-    /// Fires <paramref name="onRemoved"/> when the card leaves the reader.
-    /// </summary>
-    public async Task RunAsync(Func<string?, CancellationToken, Task> onCard, Action<string?> onRemoved, CancellationToken token)
+    /// <summary>Runs until the monitor is disposed or <paramref name="token"/> is cancelled.</summary>
+    public Task RunAsync(Func<string?, CancellationToken, Task> onCard, Action onRemoved, CancellationToken token)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _cts.Token);
-        await Task.Run(() => Loop(onCard, onRemoved, linked.Token), linked.Token);
+        return Task.Run(() => Loop(onCard, onRemoved, linked.Token), linked.Token);
     }
 
-    private void Loop(Func<string?, CancellationToken, Task> onCard, Action<string?> onRemoved, CancellationToken token)
+    private void Loop(Func<string?, CancellationToken, Task> onCard, Action onRemoved, CancellationToken token)
     {
-        _readerNamePtr = System.Runtime.InteropServices.Marshal.StringToCoTaskMemAnsi(_reader);
+        _readerNamePtr = Marshal.StringToCoTaskMemAnsi(_reader);
         _state = new WinSCard.SCardReaderState
         {
             szReader = _readerNamePtr,
@@ -52,14 +57,14 @@ internal sealed class CardMonitor : IDisposable
         {
             while (!token.IsCancellationRequested)
             {
-                uint rc = WinSCard.SCardGetStatusChange(_context, (uint)_timeout.TotalMilliseconds, states, 1);
+                uint rc = WinSCard.SCardGetStatusChange(_context, (uint)_pollTimeout.TotalMilliseconds, states, 1);
 
                 if (rc == WinSCard.SCARD_E_TIMEOUT)
                     continue;
 
                 if (rc != WinSCard.SCARD_S_SUCCESS)
                 {
-                    Console.Error.WriteLine($"[monitor] SCardGetStatusChange failed: 0x{rc:X8} ({Describe(rc)}) — retrying in 2s");
+                    _log($"[reader] SCardGetStatusChange failed: 0x{rc:X8} ({Describe(rc)}) — retrying");
                     WaitOrCancel(TimeSpan.FromSeconds(2), token);
                     states[0].dwCurrentState = WinSCard.SCARD_STATE_UNAWARE;
                     continue;
@@ -72,7 +77,7 @@ internal sealed class CardMonitor : IDisposable
 
                 if (unavailable)
                 {
-                    Console.Error.WriteLine($"[monitor] reader '{_reader}' is unavailable/removed");
+                    _log($"[reader] '{_reader}' is unavailable or has been removed");
                     WaitOrCancel(TimeSpan.FromSeconds(2), token);
                 }
                 else if (changed)
@@ -82,11 +87,15 @@ internal sealed class CardMonitor : IDisposable
                         // debounce: give the reader a moment to be ready
                         WaitOrCancel(TimeSpan.FromMilliseconds(250), token);
                         string? uid = WinSCard.ReadUid(_reader);
+                        _log(uid is null
+                            ? "[reader] card present, but UID could not be read"
+                            : $"[reader] card present: UID {uid}");
                         onCard(uid, token).GetAwaiter().GetResult();
                     }
                     else if (!present && _lastPresent)
                     {
-                        onRemoved(null);
+                        _log("[reader] card removed");
+                        onRemoved();
                     }
                 }
 
@@ -102,7 +111,7 @@ internal sealed class CardMonitor : IDisposable
         {
             if (_readerNamePtr != IntPtr.Zero)
             {
-                System.Runtime.InteropServices.Marshal.FreeCoTaskMem(_readerNamePtr);
+                Marshal.FreeCoTaskMem(_readerNamePtr);
                 _readerNamePtr = IntPtr.Zero;
             }
         }

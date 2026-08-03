@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
 
-namespace CardInBridge;
+namespace CardInBridge.SmartReader;
 
 /// <summary>Thin P/Invoke wrapper around winscard.dll (Windows Smart Card / PC/SC).</summary>
-internal static class WinSCard
+public static partial class WinSCard
 {
     public const uint SCARD_S_SUCCESS = 0x00000000;
     public const uint SCARD_E_TIMEOUT = 0x8010000A;
@@ -81,24 +81,24 @@ internal static class WinSCard
         IntPtr ctx = IntPtr.Zero;
         uint rc = SCardEstablishContext(SCARD_SCOPE_USER, IntPtr.Zero, IntPtr.Zero, out ctx);
         if (rc != SCARD_S_SUCCESS)
-            throw new Exception($"SCardEstablishContext failed: 0x{rc:X8}");
+            throw new InvalidOperationException($"SCardEstablishContext failed: 0x{rc:X8}");
 
         try
         {
             var result = new List<string>();
             uint needed = 0;
             rc = SCardListReadersA(ctx, IntPtr.Zero, IntPtr.Zero, ref needed);
-            if (rc == SCARD_E_NO_READERS_AVAILABLE || rc == SCARD_S_SUCCESS && needed == 0)
+            if (rc == SCARD_E_NO_READERS_AVAILABLE || (rc == SCARD_S_SUCCESS && needed == 0))
                 return result;
             if (rc != SCARD_S_SUCCESS && rc != SCARD_E_INSUFFICIENT_BUFFER)
-                throw new Exception($"SCardListReadersA (size) failed: 0x{rc:X8}");
+                throw new InvalidOperationException($"SCardListReadersA (size) failed: 0x{rc:X8}");
 
             IntPtr buf = Marshal.AllocHGlobal((int)needed);
             try
             {
                 rc = SCardListReadersA(ctx, IntPtr.Zero, buf, ref needed);
                 if (rc != SCARD_S_SUCCESS)
-                    throw new Exception($"SCardListReadersA failed: 0x{rc:X8}");
+                    throw new InvalidOperationException($"SCardListReadersA failed: 0x{rc:X8}");
 
                 IntPtr p = buf;
                 while (true)
@@ -125,7 +125,7 @@ internal static class WinSCard
     /// <summary>
     /// Reads the UID (or FeliCa IDm) of the card currently on the reader via the
     /// ACR122U "GET UID" APDU (FF CA 00 00 00). Returns the UID as uppercase hex,
-    /// or null if no card is present / the read failed.
+    /// or <see langword="null"/> if no card is present / the read failed.
     /// </summary>
     public static string? ReadUid(string readerName)
     {
@@ -137,14 +137,12 @@ internal static class WinSCard
         try
         {
             rc = SCardConnect(ctx, readerName, SCARD_SHARE_SHARED, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, out IntPtr hCard, out uint protocol);
-            if (rc == SCARD_E_NO_SMARTCARD)
-                return null;
-            if (rc != SCARD_S_SUCCESS)
+            if (rc == SCARD_E_NO_SMARTCARD || rc != SCARD_S_SUCCESS)
                 return null;
 
             try
             {
-                // APDU: FF CA 00 00 00  -> GET UID (Le = 0 = full length)
+                // APDU: FF CA 00 00 00 -> GET UID (Le = 0 = full length)
                 byte[] cmd = { 0xFF, 0xCA, 0x00, 0x00, 0x00 };
                 byte[] recv = new byte[260];
                 uint recvLen = (uint)recv.Length;

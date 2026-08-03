@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="CardInBridge/CardInBridge.csproj" />
+  <Project Path="Spice2x.Api/Spice2x.Api.csproj" />
+  <Project Path="Spice2x.Api.Tests/Spice2x.Api.Tests.csproj" />
+</Solution>

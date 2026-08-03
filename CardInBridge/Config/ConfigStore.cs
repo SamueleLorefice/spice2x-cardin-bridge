@@ -1,0 +1,82 @@
+using System.Text.Json;
+
+namespace CardInBridge.Config;
+
+/// <summary>Loads and persists <see cref="BridgeConfig"/>, handling the legacy file location.</summary>
+public static class ConfigStore
+{
+    /// <summary>The canonical config file (roaming user profile).</summary>
+    public static string DefaultPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CardInBridge", "cardmap.json");
+
+    /// <summary>Where the original single-project version stored its config (next to the exe).</summary>
+    private static string LegacyPath =>
+        Path.Combine(AppContext.BaseDirectory, "cardmap.json");
+
+    /// <summary>
+    /// If the new location has no config yet but the legacy one does, copy it over once.
+    /// Returns <see langword="true"/> when a migration happened.
+    /// </summary>
+    public static bool MigrateFromLegacy()
+    {
+        try
+        {
+            if (File.Exists(DefaultPath) || !File.Exists(LegacyPath))
+                return false;
+
+            var dir = Path.GetDirectoryName(DefaultPath);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            File.Copy(LegacyPath, DefaultPath, overwrite: false);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Loads the config (or a default when missing/unparseable).</summary>
+    /// <param name="overridePath">Explicit config path; defaults to <see cref="DefaultPath"/>.</param>
+    public static BridgeConfig Load(string? overridePath = null)
+    {
+        string path = overridePath ?? DefaultPath;
+        try
+        {
+            if (File.Exists(path))
+            {
+                string json = File.ReadAllText(path);
+                var cfg = BridgeConfig.FromJson(json);
+                if (cfg is not null)
+                    return cfg;
+            }
+        }
+        catch (JsonException ex)
+        {
+            Console.Error.WriteLine($"[config] {path} is invalid: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[config] failed to read {path}: {ex.Message}");
+        }
+        return new BridgeConfig();
+    }
+
+    /// <summary>Persists the config, creating parent directories as needed.</summary>
+    public static void Save(BridgeConfig config, string? overridePath = null)
+    {
+        string path = overridePath ?? DefaultPath;
+        try
+        {
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+            File.WriteAllText(path, config.ToJson());
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[config] failed to write {path}: {ex.Message}");
+        }
+    }
+}
