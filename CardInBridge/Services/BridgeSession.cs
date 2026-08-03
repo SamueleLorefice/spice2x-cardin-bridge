@@ -1,6 +1,7 @@
 using CardInBridge.Config;
 using CardInBridge.SmartReader;
 using Spice2x.Api;
+using Spectre.Console;
 
 namespace CardInBridge.Services;
 
@@ -35,7 +36,7 @@ public sealed class BridgeSession
         string password = string.IsNullOrEmpty(_cfg.ApiPassword) ? "" : _cfg.ApiPassword;
         await using var client = new SpiceClient(_cfg.ApiHost, _cfg.ApiPort, password.Length == 0 ? null : password);
 
-        _log($"Reader : [yellow]{reader}[/]");
+        _log($"Reader : [yellow]{Markup.Escape(reader)}[/]");
         _log($"API    : {_cfg.ApiHost}:{_cfg.ApiPort}{(password.Length == 0 ? "" : " (password set)")}");
         _log($"Player : {(_cfg.Player == 0 ? "P1" : "P2")}");
         _log($"Cards  : {_cfg.Cards.Count} mapped, default={(string.IsNullOrEmpty(_cfg.DefaultCode) ? "<none>" : _cfg.DefaultCode)}");
@@ -72,7 +73,7 @@ public sealed class BridgeSession
         if (code is null && !string.IsNullOrEmpty(_cfg.DefaultCode))
         {
             code = _cfg.DefaultCode;
-            _log($"[tap] UID {uid} (no mapping → using default) -> {code}");
+            _log($"[tap] UID {uid} (no mapping → using default) -> {Markup.Escape(code)}");
         }
         else if (code is null)
         {
@@ -81,13 +82,13 @@ public sealed class BridgeSession
         }
         else
         {
-            _log($"[tap] UID {uid} ({entry!.Name}) -> {code}");
+            _log($"[tap] UID {uid} ({Markup.Escape(entry!.Name)}) -> {Markup.Escape(code)}");
         }
 
         try
         {
             await client.Card.InsertAsync(_cfg.Player, code, ct);
-            _log($"[api] inserted {code} [green]OK[/]");
+            _log($"[api] inserted {Markup.Escape(code)} [green]OK[/]");
         }
         catch (SpiceApiException ex)
         {

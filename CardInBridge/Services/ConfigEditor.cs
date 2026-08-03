@@ -22,7 +22,7 @@ public static class ConfigEditor
 
         string readerLabel = string.IsNullOrEmpty(cfg.Reader) ? "<auto>" : cfg.Reader;
         cfg.Reader = AnsiConsole.Prompt(
-            new TextPrompt<string>($"Reader [{readerLabel}] (blank = auto):")
+            new TextPrompt<string>($"Reader ({Markup.Escape(readerLabel)}) (blank = auto):")
                 .AllowEmpty());
 
         cfg.Player = AnsiConsole.Prompt(
@@ -32,8 +32,9 @@ public static class ConfigEditor
                 .UseConverter(p => p == 0 ? "P1" : "P2"));
 
         string currentDefault = cfg.DefaultCode;
+        string defaultLabel = string.IsNullOrEmpty(currentDefault) ? "<none>" : currentDefault;
         string defaultCode = AnsiConsole.Prompt(
-            new TextPrompt<string>($"Default code [{(string.IsNullOrEmpty(currentDefault) ? "<none>" : currentDefault)}] (16 hex or blank for none):")
+            new TextPrompt<string>($"Default code ({Markup.Escape(defaultLabel)}) (16 hex or blank for none):")
                 .AllowEmpty());
 
         if (!string.IsNullOrEmpty(defaultCode))
