@@ -9,6 +9,10 @@ namespace CardInBridge.Services;
 internal interface ICardInserter : IAsyncDisposable
 {
     Task InsertAsync(int player, string code, CancellationToken ct);
+
+    Task RefreshSessionAsync(CancellationToken ct);
+
+    Task<string> ProbeAsync(CancellationToken ct);
 }
 
 /// <summary>Default <see cref="ICardInserter"/> backed by a real <see cref="SpiceClient"/>.</summary>
@@ -20,6 +24,14 @@ internal sealed class SpiceClientInserter : ICardInserter
 
     public Task InsertAsync(int player, string code, CancellationToken ct) =>
         _client.Card.InsertAsync(player, code, ct);
+
+    public Task RefreshSessionAsync(CancellationToken ct) => _client.RefreshSessionAsync(ct);
+
+    public async Task<string> ProbeAsync(CancellationToken ct)
+    {
+        var launcher = await _client.Info.GetLauncherAsync(ct);
+        return launcher.Version;
+    }
 
     public ValueTask DisposeAsync() => _client.DisposeAsync();
 }
@@ -83,6 +95,35 @@ public sealed class BridgeSession
         _log($"Buzzer : {(_cfg.MuteBuzzer ? "[yellow]muted[/]" : "[grey]on (default)[/]")}");
         _log("");
 
+        _log("[[api]] connecting…");
+        try
+        {
+            if (!string.IsNullOrEmpty(_cfg.ApiPassword))
+            {
+                await client.RefreshSessionAsync(ct);
+                _log("[[api]] [green]session refreshed[/]");
+            }
+
+            string version = await client.ProbeAsync(ct);
+            _log(string.IsNullOrEmpty(version)
+                ? "[[api]] [green]connected[/] (spice2x launcher version unknown)"
+                : $"[[api]] [green]connected[/] — spice2x launcher [bold]{Markup.Escape(version)}[/]");
+        }
+        catch (SpiceApiException ex)
+        {
+            _log($"[[api]] [yellow]responded, but reported[/]: {Markup.Escape(ex.Message)}");
+        }
+        catch (SpiceConnectionException ex)
+        {
+            _log($"[[api]] [red]could not reach spice2x[/]: {Markup.Escape(ex.Message)}");
+            _log("  Make sure spice2x is running with [cyan]-api[/] and the host/port/password are correct.");
+        }
+        catch (Exception ex)
+        {
+            _log($"[[api]] [red]unexpected error[/]: {Markup.Escape(ex.Message)}");
+        }
+        _log("");
+
         if (_cfg.MuteBuzzer)
         {
             var (ok, detail) = WinSCard.SetCardDetectionBuzz(reader, enabled: false);
@@ -137,6 +178,7 @@ public sealed class BridgeSession
 
         try
         {
+            _log($"[[api]] inserting {Markup.Escape(code)} → P{_cfg.Player + 1}…");
             await client.InsertAsync(_cfg.Player, code, ct);
             _log($"[[api]] inserted {Markup.Escape(code)} [green]OK[/]");
         }

@@ -9,7 +9,7 @@ public static class BridgeUi
 {
     public static async Task<int> RunAsync(BridgeConfig cfg, string? logFile, CancellationToken token)
     {
-        var log = new LiveLog(30);
+        var log = new LiveLog(50);
         var bridge = new BridgeSession(cfg, line =>
         {
             log.Add(line);

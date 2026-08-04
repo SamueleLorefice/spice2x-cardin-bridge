@@ -135,18 +135,27 @@ public static partial class WinSCard
     /// ACR122U "GET UID" APDU (FF CA 00 00 00). Returns the UID as uppercase hex,
     /// or <see langword="null"/> if no card is present / the read failed.
     /// </summary>
-    public static string? ReadUid(string readerName)
+    public static string? ReadUid(string readerName) => ReadUidDetailed(readerName).Uid;
+
+    /// <summary>
+    /// Like <see cref="ReadUid"/>, but also reports <em>why</em> the read failed so the
+    /// caller can surface the reason (e.g. a sharing violation when another process holds
+    /// the reader exclusively).
+    /// </summary>
+    public static (string? Uid, string? Error) ReadUidDetailed(string readerName)
     {
         IntPtr ctx = IntPtr.Zero;
         uint rc = SCardEstablishContext(SCARD_SCOPE_USER, IntPtr.Zero, IntPtr.Zero, out ctx);
         if (rc != SCARD_S_SUCCESS)
-            return null;
+            return (null, $"SCardEstablishContext failed: 0x{rc:X8}");
 
         try
         {
             rc = SCardConnect(ctx, readerName, SCARD_SHARE_SHARED, SCARD_PROTOCOL_T0 | SCARD_PROTOCOL_T1, out IntPtr hCard, out uint protocol);
-            if (rc == SCARD_E_NO_SMARTCARD || rc != SCARD_S_SUCCESS)
-                return null;
+            if (rc == SCARD_E_NO_SMARTCARD)
+                return (null, "no card on the reader");
+            if (rc != SCARD_S_SUCCESS)
+                return (null, $"SCardConnect failed: 0x{rc:X8}");
 
             try
             {
@@ -172,20 +181,20 @@ public static partial class WinSCard
                 }
 
                 if (rc != SCARD_S_SUCCESS)
-                    return null;
+                    return (null, $"SCardTransmit failed: 0x{rc:X8}");
                 if (recvLen < 2)
-                    return null;
+                    return (null, "no response data from the reader");
 
                 // Strip SW1 SW2 status bytes; expect 90 00.
                 uint sw = (uint)((recv[recvLen - 2] << 8) | recv[recvLen - 1]);
                 if (sw != 0x9000)
-                    return null;
+                    return (null, $"GET UID rejected, SW 0x{sw:X4}");
 
                 int uidLen = (int)recvLen - 2;
                 var sb = new System.Text.StringBuilder(uidLen * 2);
                 for (int i = 0; i < uidLen; i++)
                     sb.Append(recv[i].ToString("X2"));
-                return sb.ToString();
+                return (sb.ToString(), null);
             }
             finally
             {

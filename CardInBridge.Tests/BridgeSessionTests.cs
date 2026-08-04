@@ -12,6 +12,10 @@ public class BridgeSessionTests
     {
         public List<(int Player, string Code)> Inserts { get; } = new();
         public Exception? Exception { get; set; }
+        public string ProbeResult { get; set; } = "2.6.0";
+        public Exception? ProbeException { get; set; }
+        public Exception? RefreshException { get; set; }
+        public bool Refreshed { get; private set; }
 
         public Task InsertAsync(int player, string code, CancellationToken ct)
         {
@@ -19,6 +23,21 @@ public class BridgeSessionTests
                 throw Exception;
             Inserts.Add((player, code));
             return Task.CompletedTask;
+        }
+
+        public Task RefreshSessionAsync(CancellationToken ct)
+        {
+            if (RefreshException is not null)
+                throw RefreshException;
+            Refreshed = true;
+            return Task.CompletedTask;
+        }
+
+        public Task<string> ProbeAsync(CancellationToken ct)
+        {
+            if (ProbeException is not null)
+                throw ProbeException;
+            return Task.FromResult(ProbeResult);
         }
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -123,8 +142,97 @@ public class BridgeSessionTests
         var insert = Assert.Single(inserter.Inserts);
         Assert.Equal(0, insert.Player);
         Assert.Equal("E0040001ABCDEF12", insert.Code);
+        AssertLogged(log, "connected");
         AssertLogged(log, "[[api]] inserted");
         AssertLogged(log, "[[bridge]] stopped.");
+    }
+
+    [Fact]
+    public async Task RunAsync_ProbeConnectionFailure_IsLoggedClearly()
+    {
+        using var reader = new ReaderScope(() => new List<string> { "ACR122U Reader 0" });
+        var log = new List<string>();
+        var inserter = new FakeInserter { ProbeException = new SpiceConnectionException("connection refused") };
+        var session = CreateSession(new BridgeConfig(), log, inserter, (r, l) => new FakeMonitor(r, l));
+
+        int rc = await session.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, rc);
+        AssertLogged(log, "could not reach spice2x");
+    }
+
+    [Fact]
+    public async Task RunAsync_ProbeServerError_IsLoggedClearly()
+    {
+        using var reader = new ReaderScope(() => new List<string> { "ACR122U Reader 0" });
+        var log = new List<string>();
+        var inserter = new FakeInserter { ProbeException = NewSpiceApiException() };
+        var session = CreateSession(new BridgeConfig(), log, inserter, (r, l) => new FakeMonitor(r, l));
+
+        int rc = await session.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, rc);
+        AssertLogged(log, "responded, but reported");
+    }
+
+    [Fact]
+    public async Task RunAsync_ProbeUnknownVersion_IsLoggedClearly()
+    {
+        using var reader = new ReaderScope(() => new List<string> { "ACR122U Reader 0" });
+        var log = new List<string>();
+        var inserter = new FakeInserter { ProbeResult = "" };
+        var session = CreateSession(new BridgeConfig(), log, inserter, (r, l) => new FakeMonitor(r, l));
+
+        int rc = await session.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, rc);
+        AssertLogged(log, "version unknown");
+    }
+
+    [Fact]
+    public async Task RunAsync_ProbeUnexpectedError_IsLoggedClearly()
+    {
+        using var reader = new ReaderScope(() => new List<string> { "ACR122U Reader 0" });
+        var log = new List<string>();
+        var inserter = new FakeInserter { ProbeException = new InvalidOperationException("boom") };
+        var session = CreateSession(new BridgeConfig(), log, inserter, (r, l) => new FakeMonitor(r, l));
+
+        int rc = await session.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, rc);
+        AssertLogged(log, "unexpected error");
+    }
+
+    [Fact]
+    public async Task RunAsync_WithPassword_RefreshesSession()
+    {
+        using var reader = new ReaderScope(() => new List<string> { "ACR122U Reader 0" });
+        var log = new List<string>();
+        var inserter = new FakeInserter();
+        var cfg = new BridgeConfig { ApiPassword = "secret" };
+        var session = CreateSession(cfg, log, inserter, (r, l) => new FakeMonitor(r, l));
+
+        int rc = await session.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, rc);
+        Assert.True(inserter.Refreshed);
+        AssertLogged(log, "session refreshed");
+    }
+
+    [Fact]
+    public async Task RunAsync_WithPassword_RefreshFailure_IsLoggedClearly()
+    {
+        using var reader = new ReaderScope(() => new List<string> { "ACR122U Reader 0" });
+        var log = new List<string>();
+        var inserter = new FakeInserter { RefreshException = new SpiceConnectionException("down") };
+        var cfg = new BridgeConfig { ApiPassword = "secret" };
+        var session = CreateSession(cfg, log, inserter, (r, l) => new FakeMonitor(r, l));
+
+        int rc = await session.RunAsync(CancellationToken.None);
+
+        Assert.Equal(0, rc);
+        Assert.False(inserter.Refreshed);
+        AssertLogged(log, "could not reach spice2x");
     }
 
     [Fact]
@@ -149,6 +257,22 @@ public class BridgeSessionTests
         await using var inserter = new SpiceClientInserter(client);
 
         await inserter.InsertAsync(0, "E0040001ABCDEF12", CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task SpiceClientInserter_ProbesAndRefreshesThroughRealClient()
+    {
+        await using var server = new MinimalSpiceServer(call => call switch
+        {
+            "control.session_refresh" => """{ "id": __ID__, "errors": [], "data": [""] }""",
+            "info.launcher" => """{ "id": __ID__, "errors": [], "data": [{ "version": "2.6.0" }] }""",
+            _ => """{ "id": __ID__, "errors": [], "data": [] }""",
+        });
+        var client = new SpiceClient("127.0.0.1", server.Port);
+        await using var inserter = new SpiceClientInserter(client);
+
+        await inserter.RefreshSessionAsync(CancellationToken.None);
+        Assert.Equal("2.6.0", await inserter.ProbeAsync(CancellationToken.None));
     }
 
     [Fact]
@@ -213,6 +337,7 @@ public class BridgeSessionTests
         var insert = Assert.Single(inserter.Inserts);
         Assert.Equal(1, insert.Player);
         Assert.Equal("E0040001ABCDEF12", insert.Code);
+        AssertLogged(log, "inserting E0040001ABCDEF12 → P2");
         AssertLogged(log, "[[api]] inserted");
     }
 

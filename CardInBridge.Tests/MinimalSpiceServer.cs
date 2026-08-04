@@ -51,31 +51,30 @@ internal sealed class MinimalSpiceServer : IAsyncDisposable
         try
         {
             using var stream = client.GetStream();
-            var bytes = new List<byte>();
-            int b;
-            while ((b = stream.ReadByte()) >= 0)
+            while (true)
             {
-                bytes.Add((byte)b);
-                if (b == 0)
+                var bytes = new List<byte>();
+                int b;
+                while ((b = stream.ReadByte()) >= 0 && b != 0)
+                    bytes.Add((byte)b);
+                if (b < 0 || bytes.Count == 0)
                     break;
+
+                string json = Encoding.UTF8.GetString(bytes.ToArray());
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                string call = $"{root.GetProperty("module").GetString()}.{root.GetProperty("function").GetString()}";
+                long id = root.GetProperty("id").GetInt64();
+
+                string? body = _responder(call);
+                if (body is null)
+                    return;
+
+                body = body.Replace("__ID__", id.ToString());
+                byte[] frame = Encoding.UTF8.GetBytes(body + "\0");
+                await stream.WriteAsync(frame, 0, frame.Length);
+                await stream.FlushAsync();
             }
-            if (bytes.Count == 0)
-                return;
-
-            string json = Encoding.UTF8.GetString(bytes.ToArray()).TrimEnd('\0');
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            string call = $"{root.GetProperty("module").GetString()}.{root.GetProperty("function").GetString()}";
-            long id = root.GetProperty("id").GetInt64();
-
-            string? body = _responder(call);
-            if (body is null)
-                return;
-
-            body = body.Replace("__ID__", id.ToString());
-            byte[] frame = Encoding.UTF8.GetBytes(body + "\0");
-            await stream.WriteAsync(frame, 0, frame.Length);
-            await stream.FlushAsync();
         }
         catch
         {

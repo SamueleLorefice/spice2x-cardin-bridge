@@ -19,6 +19,18 @@
     "Map": {
       "commandName": "Project",
       "commandLineArgs": "map"
+    },
+    "List": {
+      "commandName": "Project",
+      "commandLineArgs": "list"
+    },
+    "Selftest": {
+      "commandName": "Project",
+      "commandLineArgs": "selftest"
+    },
+    "Buzz": {
+      "commandName": "Project",
+      "commandLineArgs": "buzz on"
     }
   }
 }
