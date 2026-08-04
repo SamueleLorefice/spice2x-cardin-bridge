@@ -1,6 +1,6 @@
 # CardInBridge
 
-A bridge to use a physical ACR122U NFC card reader to send card insert commands to [spice2x](https://github.com/sp2x/spice2x). Tap a card and its mapped card code is inserted as a card into the running game automatically.
+A bridge to use a physical ACR122U NFC card reader to send card insert commands to [spice2x](https://spice2x.github.io). Tap a card and its mapped card code is inserted as a card into the running game automatically.
 
 The bridge watches the reader, looks up each tapped card's physical UID in a mapping file, and sends the corresponding code to spice2x over its TCP/JSON API.
 
