@@ -12,7 +12,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Spice2x.Api</RootNamespace>
-    <Description>Full wrapper around the spice2x TCP/JSON API (card, coin, info, keypad, analog, button, light, touch, control, memory, iidx, lcd, resize).</Description>
+    <Description>Full wrapper around the spice2x TCP/JSON API (card, coin, info, keypad, analog, button, light, touch, control, memory, iidx, resize).</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>

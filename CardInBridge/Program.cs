@@ -1,8 +1,8 @@
-﻿using CardInBridge.Commands;
+using CardInBridge.Commands;
 using CardInBridge.Config;
 using Spectre.Console;
 
-// First run after the restructure: carry the legacy bin\cardmap.json over if present.
+// Per-launch: carry the legacy bin\cardmap.json over if present (idempotent).
 if (ConfigStore.MigrateFromLegacy())
 {
     AnsiConsole.MarkupLine("[yellow]Migrated existing card mappings to[/] " +

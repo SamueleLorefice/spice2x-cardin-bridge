@@ -24,6 +24,26 @@ internal sealed class ConsoleScope : IDisposable
     public void Dispose() => AnsiConsole.Console = _original;
 }
 
+/// <summary>Redirects <see cref="Console.Error"/> to a <see cref="StringWriter"/>, restoring the original on dispose.</summary>
+internal sealed class ErrorScope : IDisposable
+{
+    private readonly TextWriter _original;
+
+    public StringWriter Error { get; } = new();
+
+    public ErrorScope()
+    {
+        _original = Console.Error;
+        Console.SetError(Error);
+    }
+
+    public void Dispose()
+    {
+        Console.SetError(_original);
+        Error.Dispose();
+    }
+}
+
 /// <summary>Overrides the ReaderPicker test seams, restoring them on dispose.</summary>
 internal sealed class ReaderScope : IDisposable
 {

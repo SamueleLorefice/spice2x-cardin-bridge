@@ -33,6 +33,9 @@ public sealed class CardMonitor : ICardMonitor
     private readonly TimeSpan _pollTimeout = TimeSpan.FromMilliseconds(250);
     private readonly CancellationTokenSource _cts = new();
 
+    /// <summary>Test seam: swaps the PC/SC read call so the transition loop is testable without hardware.</summary>
+    internal Func<string, (string? Uid, string? Error)> ReadUidDetailedSource { get; set; } = WinSCard.ReadUidDetailed;
+
     public CardMonitor(string reader, Action<string> log)
     {
         _reader = reader;
@@ -55,7 +58,7 @@ public sealed class CardMonitor : ICardMonitor
         });
     }
 
-    private void Loop(Func<string?, CancellationToken, Task> onCard, Action onRemoved, CancellationToken token)
+    internal void Loop(Func<string?, CancellationToken, Task> onCard, Action onRemoved, CancellationToken token)
     {
         _log($"[[reader]] watching {Markup.Escape(_reader)} — poll {_pollTimeout.TotalMilliseconds:0} ms");
         bool lastPresent = false;
@@ -64,7 +67,7 @@ public sealed class CardMonitor : ICardMonitor
         {
             while (!token.IsCancellationRequested)
             {
-                var (uid, error) = WinSCard.ReadUidDetailed(_reader);
+                var (uid, error) = ReadUidDetailedSource(_reader);
                 if (uid is not null)
                 {
                     if (!lastPresent)
@@ -92,25 +95,16 @@ public sealed class CardMonitor : ICardMonitor
                 WaitOrCancel(_pollTimeout, token);
             }
         }
-        catch (OperationCanceledException)
-        {
-        }
         finally
         {
+            // Cancellation propagates to the caller (the bridge handles it as a stop).
             _log("[[reader]] monitor stopped");
         }
     }
 
     private static void WaitOrCancel(TimeSpan delay, CancellationToken token)
     {
-        try
-        {
-            Thread.Sleep(delay);
-        }
-        catch (ThreadInterruptedException)
-        {
-        }
-        token.ThrowIfCancellationRequested();
+        token.WaitHandle.WaitOne(delay);
     }
 
     public void Dispose()

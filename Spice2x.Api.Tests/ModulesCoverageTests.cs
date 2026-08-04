@@ -230,10 +230,30 @@ public class ModulesCoverageTests
         Assert.Equal("read", server.LastRequest.Function);
         Assert.Equal("AABBCC", read);
 
-        var sig = await client.Memory.SignatureAsync("bm2dx.dll", "75??90", "", 0, 1);
+        var sig = await client.Memory.PatchSignatureAsync("bm2dx.dll", "75??90", "", 0, 1);
         Assert.Equal("signature", server.LastRequest.Function);
         Assert.Equal(5, server.LastRequest.Params.Length);
         Assert.Equal("12345", sig);
+    }
+
+    [Fact]
+    public async Task Memory_Read_NonString_Throws()
+    {
+        await using var server = new FakeSpiceServer(_ =>
+            new WireResponse { Data = new object?[] { true } });
+        var client = Client(server);
+        await Assert.ThrowsAsync<SpiceConnectionException>(
+            () => client.Memory.ReadAsync("bm2dx.dll", 0, 1));
+    }
+
+    [Fact]
+    public async Task Memory_PatchSignature_NonNumber_Throws()
+    {
+        await using var server = new FakeSpiceServer(_ =>
+            new WireResponse { Data = new object?[] { "abc" } });
+        var client = Client(server);
+        await Assert.ThrowsAsync<SpiceConnectionException>(
+            () => client.Memory.PatchSignatureAsync("bm2dx.dll", "75??90", "", 0, 1));
     }
 
     // ---------------------------------------------------------------- resize
@@ -244,7 +264,7 @@ public class ModulesCoverageTests
         await using var server = new FakeSpiceServer(_ => new WireResponse());
         var client = Client(server);
 
-        await client.Resize.EnableAsync(true);
+        await client.Resize.SetEnabledAsync(true);
         Assert.Equal("resize", server.LastRequest.Module);
         Assert.Equal("image_resize_enable", server.LastRequest.Function);
         Assert.Equal(true, server.LastRequest.Params[0]);
@@ -264,7 +284,7 @@ public class ModulesCoverageTests
             : new WireResponse());
         var client = Client(server);
 
-        var ticker = await client.Iidx.TickerGetAsync();
+        var ticker = await client.Iidx.GetTickerAsync();
         Assert.Equal("iidx", server.LastRequest.Module);
         Assert.Equal("ticker_get", server.LastRequest.Function);
         Assert.Single(ticker);
@@ -277,12 +297,12 @@ public class ModulesCoverageTests
         Assert.Equal("ticker_reset", server.LastRequest.Function);
         Assert.Empty(server.LastRequest.Params);
 
-        var all = await client.Iidx.TapeledGetAsync();
+        var all = await client.Iidx.GetTapeledAsync();
         Assert.Equal("tapeled_get", server.LastRequest.Function);
         Assert.Empty(server.LastRequest.Params);
         Assert.Single(all);
 
-        await client.Iidx.TapeledGetAsync(["Stage Left"]);
+        await client.Iidx.GetTapeledAsync(["Stage Left"]);
         Assert.Equal("Stage Left", server.LastRequest.Params[0]);
     }
 }

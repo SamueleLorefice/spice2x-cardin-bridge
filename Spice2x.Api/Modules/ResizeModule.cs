@@ -8,9 +8,9 @@ public sealed class ResizeModule : ModuleBase
     internal ResizeModule(SpiceClient client) : base(client) { }
 
     /// <summary>Enables or disables the image resize state.</summary>
-    public async Task EnableAsync(bool enable, CancellationToken ct = default)
+    public async Task SetEnabledAsync(bool enabled, CancellationToken ct = default)
     {
-        await Client.CallAsync("resize", "image_resize_enable", new object?[] { enable }, ct);
+        await Client.CallAsync("resize", "image_resize_enable", new object?[] { enabled }, ct);
     }
 
     /// <summary>Sets the active resize scene. Pass 0 to disable resizing.</summary>

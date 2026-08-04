@@ -28,10 +28,10 @@ public class BrandingTests
     }
 
     [Fact]
-    public void Esc_EscapesSquareBrackets()
+    public void MarkupEscape_EscapesSquareBrackets()
     {
-        Assert.Equal("[[x]]", Branding.Esc("[x]"));
-        Assert.Equal("plain", Branding.Esc("plain"));
+        Assert.Equal("[[x]]", Markup.Escape("[x]"));
+        Assert.Equal("plain", Markup.Escape("plain"));
     }
 
     [Fact]

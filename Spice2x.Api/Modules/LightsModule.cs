@@ -12,7 +12,7 @@ public sealed class LightsModule : ModuleBase
     {
         var args = names is null ? null : names.Select(n => (object?)n).ToArray();
         var response = await Client.CallAsync("lights", "read", args, ct);
-        return AnalogsModule.ParseStates(response);
+        return ParseStates(response);
     }
 
     /// <summary>Applies the given light values as overrides (active while set).</summary>

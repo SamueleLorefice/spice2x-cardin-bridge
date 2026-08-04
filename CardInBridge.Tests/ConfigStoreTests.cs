@@ -38,13 +38,12 @@ public class ConfigStoreTests
     {
         using var dir = new TempDir();
         File.WriteAllText(dir.ConfigPath, "{ not valid json");
-        using var err = new StringWriter();
-        Console.SetError(err);
+        using var err = new ErrorScope();
 
         var cfg = ConfigStore.Load(dir.ConfigPath);
 
         Assert.Equal("127.0.0.1", cfg.ApiHost);
-        Assert.Contains("[config]", err.ToString());
+        Assert.Contains("[config]", err.Error.ToString());
     }
 
     [Fact]
@@ -52,14 +51,12 @@ public class ConfigStoreTests
     {
         using var dir = new TempDir();
         using (var fs = new FileStream(dir.ConfigPath, FileMode.Create, FileAccess.Write, FileShare.None))
-        using (var err = new StringWriter())
+        using (var err = new ErrorScope())
         {
-            Console.SetError(err);
-
             var cfg = ConfigStore.Load(dir.ConfigPath);
 
             Assert.Equal("127.0.0.1", cfg.ApiHost);
-            Assert.Contains("failed to read", err.ToString());
+            Assert.Contains("failed to read", err.Error.ToString());
         }
     }
 
@@ -69,24 +66,25 @@ public class ConfigStoreTests
         using var dir = new TempDir();
         string nested = Path.Combine(dir.Path, "a", "b", "cardmap.json");
 
-        ConfigStore.Save(new BridgeConfig { ApiPort = 4321 }, nested);
+        bool saved = ConfigStore.Save(new BridgeConfig { ApiPort = 4321 }, nested);
 
+        Assert.True(saved);
         var cfg = ConfigStore.Load(nested);
         Assert.Equal(4321, cfg.ApiPort);
     }
 
     [Fact]
-    public void Save_LogsErrorWhenItCannotWrite()
+    public void Save_LogsErrorAndReturnsFalseWhenItCannotWrite()
     {
         using var dir = new TempDir();
         string blocker = Path.Combine(dir.Path, "blocker");
         File.WriteAllText(blocker, "x");
-        using var err = new StringWriter();
-        Console.SetError(err);
+        using var err = new ErrorScope();
 
-        ConfigStore.Save(new BridgeConfig(), Path.Combine(blocker, "sub", "cardmap.json"));
+        bool saved = ConfigStore.Save(new BridgeConfig(), Path.Combine(blocker, "sub", "cardmap.json"));
 
-        Assert.Contains("[config]", err.ToString());
+        Assert.False(saved);
+        Assert.Contains("[config]", err.Error.ToString());
     }
 
     [Fact]

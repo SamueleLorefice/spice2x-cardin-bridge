@@ -26,14 +26,14 @@ public sealed class CoinModule : ModuleBase
     }
 
     /// <summary>Returns the coin blocker state: <c>false</c> open, <c>true</c> closed.</summary>
-    public async Task<bool> BlockerGetAsync(CancellationToken ct = default)
+    public async Task<bool> GetBlockerAsync(CancellationToken ct = default)
     {
         var response = await Client.CallAsync("coin", "blocker_get", null, ct);
         return FirstElement(response).GetBoolean();
     }
 
     /// <summary>Sets the coin blocker state: <c>false</c> open, <c>true</c> closed.</summary>
-    public async Task BlockerSetAsync(bool blocked, CancellationToken ct = default)
+    public async Task SetBlockerAsync(bool blocked, CancellationToken ct = default)
     {
         await Client.CallAsync("coin", "blocker_set", new object?[] { blocked }, ct);
     }

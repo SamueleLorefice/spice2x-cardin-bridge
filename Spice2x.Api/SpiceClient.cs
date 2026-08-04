@@ -7,17 +7,6 @@ using Spice2x.Api.Protocol;
 namespace Spice2x.Api;
 
 /// <summary>
-/// Thrown when the transport fails (cannot connect, connection lost, protocol error).
-/// This is distinct from <see cref="SpiceApiException"/> which represents a server error
-/// reported through the <c>errors</c> field.
-/// </summary>
-public sealed class SpiceConnectionException : Exception
-{
-    public SpiceConnectionException(string message) : base(message) { }
-    public SpiceConnectionException(string message, Exception inner) : base(message, inner) { }
-}
-
-/// <summary>
 /// Client for the spice2x TCP/JSON API. Opens a persistent connection (reconnecting
 /// automatically when lost) and exposes typed module accessors for every documented
 /// API function.
@@ -87,37 +76,37 @@ public sealed class SpiceClient : IAsyncDisposable
     /// <summary>Card module (insert).</summary>
     public CardModule Card => _card ??= new CardModule(this);
 
-    /// <summary>Coin module.</summary>
+    /// <summary>Coin module (coin queue + blocker).</summary>
     public CoinModule Coin => _coin ??= new CoinModule(this);
 
     /// <summary>Info module (avs/launcher/memory).</summary>
     public InfoModule Info => _info ??= new InfoModule(this);
 
-    /// <summary>Analogs module.</summary>
+    /// <summary>Analogs module (analog input overrides).</summary>
     public AnalogsModule Analogs => _analogs ??= new AnalogsModule(this);
 
-    /// <summary>Buttons module.</summary>
+    /// <summary>Buttons module (button input overrides).</summary>
     public ButtonsModule Buttons => _buttons ??= new ButtonsModule(this);
 
-    /// <summary>Lights module.</summary>
+    /// <summary>Lights module (light output overrides).</summary>
     public LightsModule Lights => _lights ??= new LightsModule(this);
 
-    /// <summary>Touch module.</summary>
+    /// <summary>Touch module (touch point overrides).</summary>
     public TouchModule Touch => _touch ??= new TouchModule(this);
 
-    /// <summary>Keypads module.</summary>
+    /// <summary>Keypads module (number-pad emulation).</summary>
     public KeypadsModule Keypads => _keypads ??= new KeypadsModule(this);
 
-    /// <summary>Memory module (requires a password).</summary>
+    /// <summary>Memory module (process memory read/write, requires a password).</summary>
     public MemoryModule Memory => _memory ??= new MemoryModule(this);
 
-    /// <summary>Control module (requires a password for most calls).</summary>
+    /// <summary>Control module (process control, requires a password for most calls).</summary>
     public ControlModule Control => _control ??= new ControlModule(this);
 
-    /// <summary>Resize module.</summary>
+    /// <summary>Resize module (image resize hook).</summary>
     public ResizeModule Resize => _resize ??= new ResizeModule(this);
 
-    /// <summary>IIDX modules.</summary>
+    /// <summary>IIDX module (16-segment ticker + tape LEDs).</summary>
     public IidxModule Iidx => _iidx ??= new IidxModule(this);
 
     /// <summary>
@@ -257,13 +246,13 @@ public sealed class SpiceClient : IAsyncDisposable
         _client = null;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         if (_disposed)
-            return;
+            return default;
         _disposed = true;
         Close();
-        await ValueTask.CompletedTask;
+        return default;
     }
 
     private async Task EnsureConnectedAsync(CancellationToken ct)

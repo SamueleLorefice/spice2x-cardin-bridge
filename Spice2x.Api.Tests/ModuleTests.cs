@@ -50,11 +50,11 @@ public class ModuleTests
             : new WireResponse());
         var client = new SpiceClient("127.0.0.1", server.Port);
 
-        Assert.True(await client.Coin.BlockerGetAsync());
+        Assert.True(await client.Coin.GetBlockerAsync());
         Assert.Equal("coin", server.LastRequest.Module);
         Assert.Equal("blocker_get", server.LastRequest.Function);
 
-        await client.Coin.BlockerSetAsync(false);
+        await client.Coin.SetBlockerAsync(false);
         Assert.Equal("blocker_set", server.LastRequest.Function);
         Assert.Equal(false, server.LastRequest.Params[0]);
     }
@@ -64,7 +64,7 @@ public class ModuleTests
     {
         await using var server = new FakeSpiceServer(_ => new WireResponse { Data = new object?[] { false } });
         var client = new SpiceClient("127.0.0.1", server.Port);
-        Assert.False(await client.Coin.BlockerGetAsync());
+        Assert.False(await client.Coin.GetBlockerAsync());
     }
 
     [Fact]

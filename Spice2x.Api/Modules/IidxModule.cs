@@ -7,8 +7,14 @@ public sealed class IidxModule : ModuleBase
 {
     internal IidxModule(SpiceClient client) : base(client) { }
 
-    /// <summary>Returns the characters currently shown on the 16-segment display.</summary>
-    public async Task<IReadOnlyList<JsonElement>> TickerGetAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Returns the characters currently shown on the 16-segment display.
+    /// </summary>
+    /// <remarks>
+    /// The ticker payload is a variable-length array whose element shape is not fixed by
+    /// the wire protocol, so it is deliberately passed through raw for consumers to parse.
+    /// </remarks>
+    public async Task<IReadOnlyList<JsonElement>> GetTickerAsync(CancellationToken ct = default)
     {
         var response = await Client.CallAsync("iidx", "ticker_get", null, ct);
         return response.Data;
@@ -26,8 +32,14 @@ public sealed class IidxModule : ModuleBase
         await Client.CallAsync("iidx", "ticker_reset", null, ct);
     }
 
-    /// <summary>Returns the current tape LED states for the named LEDs (or all when none given).</summary>
-    public async Task<IReadOnlyList<JsonElement>> TapeledGetAsync(IEnumerable<string>? names = null, CancellationToken ct = default)
+    /// <summary>
+    /// Returns the current tape LED states for the named LEDs (or all when none given).
+    /// </summary>
+    /// <remarks>
+    /// The tape-LED payload is a variable-length array whose element shape is not fixed by
+    /// the wire protocol, so it is deliberately passed through raw for consumers to parse.
+    /// </remarks>
+    public async Task<IReadOnlyList<JsonElement>> GetTapeledAsync(IEnumerable<string>? names = null, CancellationToken ct = default)
     {
         var args = names is null ? null : names.Select(n => (object?)n).ToArray();
         var response = await Client.CallAsync("iidx", "tapeled_get", args, ct);

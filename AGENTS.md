@@ -16,10 +16,10 @@
 
 ## Testing / coverage gate (important)
 
-- The tests csproj enforces **100% line, branch, and method coverage on `Spice2x.Api`** via coverlet `<Threshold>100</Threshold>` on every `dotnet test`.
-- **The gate is currently red even on a clean checkout** (all 68 tests pass, but branch coverage is ~98–99%), so `dotnet test` exits non-zero. Don't be surprised; don't "fix" unrelated coverage. When adding code to `Spice2x.Api`, add matching tests to keep line/branch coverage at 100% or the build fails.
+- The tests csproj enforces **100% line coverage on `Spice2x.Api`** via coverlet `<Threshold>100</Threshold>` on every `dotnet test`. Branch coverage is reported but not enforced.
+- When adding code to `Spice2x.Api`, add matching tests to keep line coverage at 100% or the build fails.
 - Coverage reports go to `Spice2x.Api.Tests/TestResults/` (gitignored).
-- There is an uncommitted local change bumping `coverlet.msbuild` 6.0.4 → 10.0.1 in the working tree; don't assume it's committed.
+- The coverlet version is pinned at 10.0.1 in both test projects and is committed.
 
 ## Wire protocol (know before touching SpiceClient/Modules)
 

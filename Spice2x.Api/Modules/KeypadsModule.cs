@@ -25,7 +25,13 @@ public sealed class KeypadsModule : ModuleBase
         await Client.CallAsync("keypads", "set", args, ct);
     }
 
-    /// <summary>Returns all currently pressed keys of the specified keypad.</summary>
+    /// <summary>
+    /// Returns all currently pressed keys of the specified keypad.
+    /// </summary>
+    /// <remarks>
+    /// The payload is a variable-length array whose element shape is not fixed by the wire
+    /// protocol, so it is deliberately passed through raw for consumers to parse.
+    /// </remarks>
     public async Task<IReadOnlyList<JsonElement>> GetAsync(int keypad, CancellationToken ct = default)
     {
         var response = await Client.CallAsync("keypads", "get", new object?[] { keypad }, ct);

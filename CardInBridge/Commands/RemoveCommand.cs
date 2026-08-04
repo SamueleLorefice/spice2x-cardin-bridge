@@ -20,14 +20,15 @@ public sealed class RemoveCommand : Command<RemoveCommand.Settings>
         var cfg = settings.LoadBridge();
         string norm = BridgeConfig.NormalizeUid(settings.Uid);
 
-        int removed = cfg.Cards.RemoveAll(c => string.Equals(BridgeConfig.NormalizeUid(c.Uid), norm, StringComparison.Ordinal));
+        int removed = cfg.RemoveByUid(norm);
         if (removed == 0)
         {
             AnsiConsole.MarkupLine(Theme.Err($"No mapping found for UID {norm}."));
             return 1;
         }
 
-        ConfigStore.Save(cfg, settings.Config);
+        if (!ConfigStore.Save(cfg, settings.Config))
+            return 1;
         AnsiConsole.MarkupLine(Theme.Ok($"Removed mapping for {norm}."));
         return 0;
     }

@@ -49,7 +49,7 @@ public sealed class ScanCommand : AsyncCommand<ScanCommand.Settings>
         }
         else
         {
-            AnsiConsole.MarkupLine($"Maps to : [{Theme.Hex(Theme.Violet)}]{match.Code}[/] ({Branding.Esc(match.Name)})");
+            AnsiConsole.MarkupLine($"Maps to : [{Theme.Hex(Theme.Violet)}]{match.Code}[/] ({Markup.Escape(match.Name)})");
         }
         return 0;
     }

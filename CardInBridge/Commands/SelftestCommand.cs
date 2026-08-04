@@ -32,11 +32,19 @@ public sealed class SelftestCommand : AsyncCommand<SelftestCommand.Settings>
         }
 
         int player = settings.Player ?? cfg.Player;
+        if (player is not (0 or 1))
+        {
+            AnsiConsole.MarkupLine(Theme.Err($"Player must be 0 (P1) or 1 (P2), got {player}."));
+            return 2;
+        }
         string playerLabel = player == 0 ? "P1" : "P2";
         AnsiConsole.MarkupLine($"Inserting [{Theme.Hex(Theme.Violet)}]{code}[/] into [{Theme.Hex(Theme.Cyan)}]{playerLabel}[/] via {cfg.ApiHost}:{cfg.ApiPort}…");
 
         string password = cfg.ApiPassword;
         await using var client = new SpiceClient(cfg.ApiHost, cfg.ApiPort, string.IsNullOrEmpty(password) ? null : password);
+
+        if (!string.IsNullOrEmpty(password))
+            await client.RefreshSessionAsync();
 
         try
         {

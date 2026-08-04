@@ -18,7 +18,7 @@ public static class BridgeUi
             if (!string.IsNullOrEmpty(logFile))
             {
                 try { File.AppendAllText(logFile, StripAnsi(line) + Environment.NewLine); }
-                catch { /* logging is best-effort */ }
+                catch (Exception ex) { log.Add($"[[bridge]] log file write failed: {Markup.Escape(ex.Message)}"); }
             }
         });
 
@@ -45,9 +45,9 @@ public static class BridgeUi
                         ctx.UpdateTarget(MakePanel(log));
                         ctx.Refresh();
                     }
-                    catch
+                    catch (Exception fallbackEx)
                     {
-                        // Nothing we can do about the console; the bridge keeps running.
+                        log.Add($"[[bridge]] dashboard fallback failed: {Markup.Escape(fallbackEx.Message)}");
                     }
                 }
 

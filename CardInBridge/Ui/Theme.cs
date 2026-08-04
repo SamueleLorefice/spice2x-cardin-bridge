@@ -59,9 +59,6 @@ public static class Theme
         _ => Hex(Dim),
     };
 
-    /// <summary>Renders a <c>[[tag]]</c> log prefix as a colored <c>[tag]</c> chip.</summary>
-    public static string Tag(string tag) => $"[{TagColor(tag)}][[{tag}]][/]";
-
     /// <summary>Interpolates <paramref name="text"/> across a two-color gradient (decorative use only).</summary>
     public static string Gradient(string text, Color start, Color end)    {
         var sb = new StringBuilder();

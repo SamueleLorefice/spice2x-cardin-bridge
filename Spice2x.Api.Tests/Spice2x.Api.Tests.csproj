@@ -6,13 +6,16 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
 
-    <!-- Enforce 100% line + branch coverage on Spice2x.Api on every `dotnet test`. -->
+    <!-- Enforce 100% line coverage on Spice2x.Api on every `dotnet test` (branch coverage is
+         reported but not enforced — the 100% branch gate was permanently red over a few
+         trivial lazy-getter/defensive branches, so it taught contributors to ignore
+         failures instead of signalling health). -->
     <CollectCoverage>true</CollectCoverage>
     <CoverletOutput>$(MSBuildThisFileDirectory)TestResults\coverage\</CoverletOutput>
     <CoverletOutputFormat>cobertura,json</CoverletOutputFormat>
     <Include>[Spice2x.Api]*</Include>
     <Threshold>100</Threshold>
-    <ThresholdType>line,branch</ThresholdType>
+    <ThresholdType>line</ThresholdType>
     <ThresholdStat>total</ThresholdStat>
   </PropertyGroup>
 

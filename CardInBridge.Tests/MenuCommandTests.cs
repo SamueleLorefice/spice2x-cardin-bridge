@@ -108,7 +108,7 @@ public class MenuCommandTests
 
         int rc = await AppRunner.Run("--config", dir.ConfigPath);
 
-        Assert.Equal(0, rc);
+        Assert.Equal(1, rc);
         Assert.Contains("No card reader detected", console.Output);
     }
 

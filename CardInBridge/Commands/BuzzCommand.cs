@@ -39,7 +39,7 @@ public sealed class BuzzCommand : Command<BuzzCommand.Settings>
         }
 
         var (ok, message) = WinSCard.SetCardDetectionBuzz(reader, enable);
-        AnsiConsole.MarkupLine(ok ? Theme.Ok(Branding.Esc(message)) : Theme.Err(Branding.Esc(message)));
+        AnsiConsole.MarkupLine(ok ? Theme.Ok(Markup.Escape(message)) : Theme.Err(Markup.Escape(message)));
         return ok ? 0 : 1;
     }
 }

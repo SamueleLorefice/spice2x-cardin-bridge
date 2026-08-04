@@ -36,13 +36,14 @@ public sealed class AddCommand : Command<AddCommand.Settings>
 
         var existing = cfg.FindByUid(uid);
         if (existing is not null)
-            AnsiConsole.MarkupLine($"{Theme.Warn("Replacing existing mapping")} {existing.Code} ({Branding.Esc(existing.Name)}) for {uid}.");
+            AnsiConsole.MarkupLine($"{Theme.Warn("Replacing existing mapping")} {existing.Code} ({Markup.Escape(existing.Name)}) for {uid}.");
 
-        cfg.Cards.RemoveAll(c => string.Equals(BridgeConfig.NormalizeUid(c.Uid), uid, StringComparison.Ordinal));
+        cfg.RemoveByUid(uid);
         cfg.Cards.Add(new CardEntry { Uid = uid, Code = code, Name = settings.Name ?? "" });
-        ConfigStore.Save(cfg, settings.Config);
+        if (!ConfigStore.Save(cfg, settings.Config))
+            return 1;
 
-        string nameSuffix = string.IsNullOrEmpty(settings.Name) ? "" : $" ({Branding.Esc(settings.Name!)})";
+        string nameSuffix = string.IsNullOrEmpty(settings.Name) ? "" : $" ({Markup.Escape(settings.Name!)})";
         AnsiConsole.MarkupLine($"Saved: [{Theme.Hex(Theme.Cyan)}]{uid}[/] -> [{Theme.Hex(Theme.Violet)}]{code}[/]{nameSuffix}");
         return 0;
     }

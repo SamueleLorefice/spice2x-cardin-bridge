@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Spice2x.Api.Models;
 
 namespace Spice2x.Api.Modules;
@@ -12,7 +11,7 @@ public sealed class ButtonsModule : ModuleBase
     public async Task<IReadOnlyList<InputState>> ReadAsync(CancellationToken ct = default)
     {
         var response = await Client.CallAsync("buttons", "read", null, ct);
-        return AnalogsModule.ParseStates(response);
+        return ParseStates(response);
     }
 
     /// <summary>Applies the given button states (true = pressed) as overrides.</summary>

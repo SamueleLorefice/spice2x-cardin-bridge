@@ -166,6 +166,7 @@ public sealed class BridgeSession
         }
         catch (OperationCanceledException)
         {
+            _log("[[bridge]] stopping…");
         }
 
         _status.Running = false;
@@ -212,11 +213,6 @@ public sealed class BridgeSession
         {
             _status.PushTap(uid, name, code, false, ex.Message);
             _log($"[[api]] server rejected insert: {Markup.Escape(ex.Message)}");
-        }
-        catch (SpiceConnectionException ex)
-        {
-            _status.PushTap(uid, name, code, false, ex.Message);
-            _log($"[red]insert failed[/]: {Markup.Escape(ex.Message)}");
         }
         catch (Exception ex)
         {

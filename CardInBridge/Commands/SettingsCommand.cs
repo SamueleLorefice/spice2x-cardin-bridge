@@ -20,7 +20,8 @@ public sealed class SettingsCommand : Command<SettingsCommand.Settings>
         Branding.Header(cfg);
 
         ConfigEditor.Edit(cfg);
-        ConfigStore.Save(cfg, settings.Config);
+        if (!ConfigStore.Save(cfg, settings.Config))
+            return 1;
         AnsiConsole.MarkupLine(Theme.Ok("Settings saved."));
         return 0;
     }

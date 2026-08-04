@@ -51,6 +51,12 @@ public sealed class BridgeConfig
         return Cards.FirstOrDefault(c => string.Equals(NormalizeUid(c.Uid), norm, StringComparison.Ordinal));
     }
 
+    public int RemoveByUid(string uid)
+    {
+        string norm = NormalizeUid(uid);
+        return Cards.RemoveAll(c => string.Equals(NormalizeUid(c.Uid), norm, StringComparison.Ordinal));
+    }
+
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
 
     public static BridgeConfig? FromJson(string json) =>

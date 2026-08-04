@@ -51,7 +51,7 @@ public static class Branding
             {
                 string nameColor = alt ? Theme.Hex(Theme.Text) : Theme.Hex(Theme.Grey);
                 table.AddRow(
-                    $"[{nameColor}]{Esc(card.Name)}[/]",
+                    $"[{nameColor}]{Markup.Escape(card.Name)}[/]",
                     $"[{Theme.Hex(Theme.Cyan)}]{card.Uid}[/]",
                     $"[{Theme.Hex(Theme.Violet)}]{card.Code}[/]");
                 alt = !alt;
@@ -79,7 +79,7 @@ public static class Branding
         table.AddRow("[dim]API host[/]", $"[{Theme.Hex(Theme.Cyan)}]{cfg.ApiHost}[/]");
         table.AddRow("[dim]API port[/]", $"[{Theme.Hex(Theme.Cyan)}]{cfg.ApiPort}[/]");
         table.AddRow("[dim]API password[/]", string.IsNullOrEmpty(cfg.ApiPassword) ? "[dim]<none>[/]" : "[yellow]*****[/]");
-        table.AddRow("[dim]Reader[/]", string.IsNullOrEmpty(cfg.Reader) ? "[dim]<auto>[/]" : $"[{Theme.Hex(Theme.Grey)}]{Esc(cfg.Reader)}[/]");
+        table.AddRow("[dim]Reader[/]", string.IsNullOrEmpty(cfg.Reader) ? "[dim]<auto>[/]" : $"[{Theme.Hex(Theme.Grey)}]{Markup.Escape(cfg.Reader)}[/]");
         table.AddRow("[dim]Player[/]", cfg.Player == 0 ? "P1" : "P2");
         table.AddRow("[dim]Default code[/]", string.IsNullOrEmpty(cfg.DefaultCode) ? "[dim]<none>[/]" : $"[{Theme.Hex(Theme.Violet)}]{cfg.DefaultCode}[/]");
         table.AddRow("[dim]Reader beep[/]", cfg.MuteBuzzer ? $"[{Theme.Hex(Theme.Amber)}]muted[/]" : "[dim]on (default)[/]");
@@ -87,10 +87,6 @@ public static class Branding
 
         AnsiConsole.Write(table);
     }
-
-    /// <summary>Escapes a string for use inside Spectre markup.</summary>
-    public static string Esc(string value) =>
-        value.Replace("[", "[[").Replace("]", "]]");
 
     private static Panel AppHeader(string? subtitle = null)
     {
@@ -112,11 +108,11 @@ public static class Branding
         string reader = ReaderPicker.Pick(cfg.Reader) ?? "";
         var parts = new List<string>
         {
-            $"{Theme.Dot(true)} [{Theme.Hex(Theme.Cyan)}]{Esc($"{cfg.ApiHost}:{cfg.ApiPort}")}[/]",
+            $"{Theme.Dot(true)} [{Theme.Hex(Theme.Cyan)}]{Markup.Escape($"{cfg.ApiHost}:{cfg.ApiPort}")}[/]",
             $"[{Theme.Hex(Theme.Grey)}]{PlayerLabel(cfg)}[/]",
             string.IsNullOrEmpty(reader)
                 ? $"{Theme.Dot(false)}[dim]no reader[/]"
-                : $"{Theme.Dot(true)} [dim]reader[/] [{Theme.Hex(Theme.Grey)}]{Esc(reader)}[/]",
+                : $"{Theme.Dot(true)} [dim]reader[/] [{Theme.Hex(Theme.Grey)}]{Markup.Escape(reader)}[/]",
             $"[{Theme.Hex(Theme.Grey)}]{cfg.Cards.Count} mapped[/]",
             string.IsNullOrEmpty(cfg.DefaultCode)
                 ? $"[dim]default —[/]"

@@ -65,8 +65,12 @@ public static class ConfigStore
         return new BridgeConfig();
     }
 
-    /// <summary>Persists the config, creating parent directories as needed.</summary>
-    public static void Save(BridgeConfig config, string? overridePath = null)
+    /// <summary>
+    /// Persists the config, creating parent directories as needed. Returns <see langword="false"/>
+    /// (and reports the failure) when the write did not succeed, so callers never report a
+    /// false-success message.
+    /// </summary>
+    public static bool Save(BridgeConfig config, string? overridePath = null)
     {
         string path = overridePath ?? DefaultPath;
         try
@@ -75,10 +79,12 @@ public static class ConfigStore
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
             File.WriteAllText(path, config.ToJson());
+            return true;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"[config] failed to write {path}: {ex.Message}");
+            return false;
         }
     }
 }

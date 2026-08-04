@@ -35,7 +35,7 @@ public sealed class ListCommand : Command<ListCommand.Settings>
         {
             bool isPicked = string.Equals(reader, picked, StringComparison.Ordinal);
             table.AddRow(
-                $"[{Theme.Hex(Theme.Grey)}]{Branding.Esc(reader)}[/]",
+                $"[{Theme.Hex(Theme.Grey)}]{Markup.Escape(reader)}[/]",
                 isPicked ? $"[{Theme.Hex(Theme.Green)}]✓ (default)[/]" : "");
         }
 
