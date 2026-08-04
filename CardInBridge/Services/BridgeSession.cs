@@ -46,6 +46,7 @@ public sealed class BridgeSession
     private readonly Action<string> _log;
     private readonly Func<BridgeConfig, ICardInserter> _clientFactory;
     private readonly Func<string, Action<string>, ICardMonitor> _monitorFactory;
+    private readonly BridgeStatus _status = new();
 
     public BridgeSession(BridgeConfig cfg, Action<string> log)
         : this(cfg, log, null, null)
@@ -73,18 +74,29 @@ public sealed class BridgeSession
     private static ICardMonitor DefaultMonitorFactory(string reader, Action<string> log) =>
         new CardMonitor(reader, log);
 
+    /// <summary>Live bridge state, polled by the TUI dashboard renderer.</summary>
+    public BridgeStatus Status => _status;
+
     public async Task<int> RunAsync(CancellationToken ct)
     {
         string? reader = ReaderPicker.Pick(_cfg.Reader);
         if (reader is null)
         {
             var readers = ReaderPicker.ListReadersSource();
+            _status.Running = false;
             _log("[[error]] No compatible card reader detected.");
             foreach (var r in readers)
                 _log($"  - {r}");
             _log("Set one in the config ('reader') or run the settings command.");
             return 1;
         }
+
+        _status.ApiEndPoint = $"{_cfg.ApiHost}:{_cfg.ApiPort}";
+        _status.Reader = reader;
+        _status.BuzzerMuted = _cfg.MuteBuzzer;
+        _status.Player = _cfg.Player;
+        _status.MappingCount = _cfg.Cards.Count;
+        _status.DefaultCode = string.IsNullOrEmpty(_cfg.DefaultCode) ? null : _cfg.DefaultCode;
 
         await using var client = _clientFactory(_cfg);
 
@@ -105,21 +117,30 @@ public sealed class BridgeSession
             }
 
             string version = await client.ProbeAsync(ct);
+            _status.ApiConnected = true;
+            _status.ApiError = null;
+            _status.LauncherVersion = string.IsNullOrEmpty(version) ? null : version;
             _log(string.IsNullOrEmpty(version)
                 ? "[[api]] [green]connected[/] (spice2x launcher version unknown)"
                 : $"[[api]] [green]connected[/] — spice2x launcher [bold]{Markup.Escape(version)}[/]");
         }
         catch (SpiceApiException ex)
         {
+            _status.ApiConnected = false;
+            _status.ApiError = ex.Message;
             _log($"[[api]] [yellow]responded, but reported[/]: {Markup.Escape(ex.Message)}");
         }
         catch (SpiceConnectionException ex)
         {
+            _status.ApiConnected = false;
+            _status.ApiError = ex.Message;
             _log($"[[api]] [red]could not reach spice2x[/]: {Markup.Escape(ex.Message)}");
             _log("  Make sure spice2x is running with [cyan]-api[/] and the host/port/password are correct.");
         }
         catch (Exception ex)
         {
+            _status.ApiConnected = false;
+            _status.ApiError = ex.Message;
             _log($"[[api]] [red]unexpected error[/]: {Markup.Escape(ex.Message)}");
         }
         _log("");
@@ -147,6 +168,7 @@ public sealed class BridgeSession
         {
         }
 
+        _status.Running = false;
         _log("[[bridge]] stopped.");
         return 0;
     }
@@ -155,12 +177,14 @@ public sealed class BridgeSession
     {
         if (uid is null)
         {
+            _status.PushTap(null, null, null, false, "UID could not be read");
             _log("[[tap]] card detected, but its UID could not be read.");
             return;
         }
 
         var entry = _cfg.FindByUid(uid);
         string? code = entry?.Code;
+        string? name = entry?.Name;
         if (code is null && !string.IsNullOrEmpty(_cfg.DefaultCode))
         {
             code = _cfg.DefaultCode;
@@ -168,6 +192,7 @@ public sealed class BridgeSession
         }
         else if (code is null)
         {
+            _status.PushTap(uid, name, null, false, "no mapping and no default");
             _log($"[[tap]] UID {uid} has no mapping and no default → nothing inserted. Add it via [cyan]add[/].");
             return;
         }
@@ -180,18 +205,22 @@ public sealed class BridgeSession
         {
             _log($"[[api]] inserting {Markup.Escape(code)} → P{_cfg.Player + 1}…");
             await client.InsertAsync(_cfg.Player, code, ct);
+            _status.PushTap(uid, name, code, true, null);
             _log($"[[api]] inserted {Markup.Escape(code)} [green]OK[/]");
         }
         catch (SpiceApiException ex)
         {
+            _status.PushTap(uid, name, code, false, ex.Message);
             _log($"[[api]] server rejected insert: {Markup.Escape(ex.Message)}");
         }
         catch (SpiceConnectionException ex)
         {
+            _status.PushTap(uid, name, code, false, ex.Message);
             _log($"[red]insert failed[/]: {Markup.Escape(ex.Message)}");
         }
         catch (Exception ex)
         {
+            _status.PushTap(uid, name, code, false, ex.Message);
             _log($"[red]insert failed[/]: {Markup.Escape(ex.Message)}");
         }
     }

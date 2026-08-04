@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CardInBridge · TUI Redesign Preview</title>
+<style>
+  :root{
+    --bg:#0B0E15; --panel:#121724; --panel2:#0E1220; --line:#1E2A3E; --line-soft:#16203A;
+    --text:#E2E8F0; --dim:#64748B; --grey:#94A3B8;
+    --cyan:#22D3EE; --violet:#A78BFA; --magenta:#E879F9;
+    --green:#34D399; --amber:#FBBF24; --red:#F87171;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:
+      radial-gradient(1200px 600px at 70% -10%, rgba(34,211,238,.06), transparent 60%),
+      radial-gradient(900px 500px at 10% 110%, rgba(167,139,250,.06), transparent 60%),
+      #090B12;
+    color:var(--text);
+    font-family:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace;
+    min-height:100vh; padding:32px 20px 80px;
+  }
+  h1,h2,h3{font-weight:600; letter-spacing:.03em;}
+  h1{font-size:18px; margin:0 0 4px; color:#fff;}
+  .subtitle{color:var(--grey); font-size:12px; margin:0 0 26px;}
+  .subtitle b{color:var(--cyan); font-weight:600;}
+
+  .page-head{max-width:1120px; margin:0 auto 10px;}
+  .badge{display:inline-block; font-size:10px; letter-spacing:.14em; color:var(--violet);
+    border:1px solid #2A2F4A; border-radius:3px; padding:3px 8px; margin-bottom:10px;}
+
+  .palette{max-width:1120px; margin:0 auto 26px; display:flex; flex-wrap:wrap; gap:8px;}
+  .swatch{display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line);
+    border-radius:4px; padding:5px 10px; font-size:11px; color:var(--grey);}
+  .swatch i{width:14px; height:14px; border-radius:3px; display:inline-block;}
+
+  .tabs{max-width:1120px; margin:0 auto 18px; display:flex; flex-wrap:wrap; gap:8px;}
+  .tab{font-family:inherit; font-size:12px; color:var(--grey); background:var(--panel);
+    border:1px solid var(--line); border-radius:4px; padding:7px 13px; cursor:pointer;}
+  .tab:hover{color:var(--text); border-color:#33415E;}
+  .tab.active{color:#04101A; background:linear-gradient(90deg,var(--cyan),var(--violet));
+    border-color:transparent; font-weight:600;}
+
+  .screen{display:none; max-width:1120px; margin:0 auto;}
+  .screen.visible{display:block; animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
+  .term{background:var(--bg); border:1px solid #2A2F4A; border-radius:10px; overflow:hidden;
+    box-shadow:0 0 0 1px rgba(0,0,0,.5), 0 24px 60px -20px rgba(0,0,0,.8),
+      0 0 60px -20px rgba(34,211,238,.15);}
+  .term-bar{display:flex; align-items:center; gap:8px; background:var(--panel2);
+    border-bottom:1px solid var(--line); padding:10px 14px;}
+  .dot{width:11px; height:11px; border-radius:50%; display:inline-block;}
+  .d-r{background:#FF5F57;} .d-y{background:#FEBC2E;} .d-g{background:#28C840;}
+  .term-title{font-size:11px; color:var(--dim); margin-left:8px; letter-spacing:.04em;}
+  .term-title b{color:var(--grey);}
+  .term-body{padding:18px 20px 22px; overflow-x:auto;}
+  .caption{font-size:11px; color:var(--dim); margin:8px 2px 26px; line-height:1.6;}
+  .caption b{color:var(--grey);}
+
+  pre{font-family:inherit; font-size:12.5px; line-height:1.5; margin:0; white-space:pre;}
+  .t{color:var(--text);}
+  .cy{color:var(--cyan);} .vi{color:var(--violet);} .mg{color:var(--magenta);}
+  .gn{color:var(--green);} .am{color:var(--amber);} .rd{color:var(--red);}
+  .dm{color:var(--dim);} .gy{color:var(--grey);}
+  .b{font-weight:700;}
+  .grad{background:linear-gradient(90deg,var(--cyan),var(--violet));
+    -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .dot-gn{color:var(--green);} .dot-rd{color:var(--red);} .dot-dm{color:#475569;}
+  .sel{color:#04101A; background:linear-gradient(90deg,var(--cyan),var(--violet)); font-weight:700;}
+
+  .grid{display:grid; gap:14px;}
+  .g2{grid-template-columns:1fr 1fr;}
+  .tile{background:var(--bg); border:1px solid #2A2F4A; border-radius:8px; padding:14px 16px;}
+  .tile h3{font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin:0 0 10px;}
+  .note{font-size:11px; color:var(--dim); border-top:1px dashed var(--line); margin-top:10px; padding-top:10px; line-height:1.7;}
+  .note b{color:var(--grey);}
+  @media (max-width:900px){ .g2{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <span class="badge">TUI REDESIGN PREVIEW · PLAN</span>
+  <h1>CardInBridge — tap-to-card-in for ACR122U → spice2x</h1>
+  <p class="subtitle">Theme: <b>“arcade cabinet at dusk”</b> · navy-charcoal panels · cyan→violet neon · truecolor with graceful downgrade · built on Spectre.Console renderables (Panel / Table / Columns / Grid / Layout / FigletText / Live) · all existing tests kept green</p>
+</div>
+
+<div class="palette">
+  <div class="swatch"><i style="background:#0E1220"></i> bg</div>
+  <div class="swatch"><i style="background:#151A26"></i> panel</div>
+  <div class="swatch"><i style="background:#1E2A3E"></i> border</div>
+  <div class="swatch"><i style="background:#E2E8F0"></i> text</div>
+  <div class="swatch"><i style="background:#64748B"></i> dim</div>
+  <div class="swatch"><i style="background:#22D3EE"></i> cyan accent</div>
+  <div class="swatch"><i style="background:#A78BFA"></i> violet accent</div>
+  <div class="swatch"><i style="background:#34D399"></i> ok</div>
+  <div class="swatch"><i style="background:#FBBF24"></i> warn</div>
+  <div class="swatch"><i style="background:#F87171"></i> error</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" data-tab="menu">Main menu</button>
+  <button class="tab" data-tab="bridge">Bridge dashboard</button>
+  <button class="tab" data-tab="scan">Scan</button>
+  <button class="tab" data-tab="add">Add card</button>
+  <button class="tab" data-tab="settings">Settings</button>
+  <button class="tab" data-tab="info">Map / List</button>
+  <button class="tab" data-tab="shared">Shared elements</button>
+</div>
+
+<!-- ============ MENU ============ -->
+<section id="menu" class="screen visible">
+<div class="term">
+  <div class="term-bar"><span class="dot d-r"></span><span class="dot d-y"></span><span class="dot d-g"></span>
+    <span class="term-title">CardInBridge — <b>main menu</b> (default command)</span></div>
+  <div class="term-body">
+
+<pre><span class="t">   <span class="b grad">CARD-IN  BRIDGE</span>                          <span class="dm">v2.4.0</span>
+   <span class="gy">ACR122U → spice2x</span>  <span class="dm">·</span>  <span class="gy">tap to card-in</span></span></pre>
+<pre><span class="t">   <span class="cy">●</span> <span class="gy">API</span> 10.0.0.2:13551   <span class="dm">│</span> <span class="gy">P1</span> <span class="dm">│</span> <span class="gy">reader</span> <span class="gn">✓</span> <span class="dm">│</span> <span class="gy">3 mapped</span> <span class="dm">│</span> <span class="gy">default —</span></span></pre>
+<div style="height:14px"></div>
+
+<div class="grid g2">
+  <div class="tile">
+    <h3>Card map</h3>
+<pre><span class="t"><span class="dm">┌──────────────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="gy">NAME</span>       <span class="gy">UID</span>                <span class="gy">CODE</span>            <span class="dm">│</span>
+<span class="dm">├──────────────────────────────────────────────┤</span>
+<span class="dm">│</span> Mine       <span class="cy">04A2B3C4D5E6F7</span>   <span class="vi">E0040001ABCDEF12</span> <span class="dm">│</span>
+<span class="dm">│</span> Guest      <span class="cy">3F9E1C2A8B47D6</span>   <span class="vi">E0040001FFFF0001</span> <span class="dm">│</span>
+<span class="dm">│</span> Ryu        <span class="cy">7A0D4C9E2B1F8A</span>   <span class="vi">E0040002AABBCCDD</span> <span class="dm">│</span>
+<span class="dm">└──────────────────────────────────────────────┘</span></span></pre>
+    <div class="note">Zebra shading · cyan UIDs · violet codes (Spectre <span class="b">Table</span> with per-column styles). Empty config shows a single <span class="dm">(none)</span> row.</div>
+  </div>
+  <div class="tile">
+    <h3>Menu</h3>
+<pre><span class="t"><span class="dm">┌──────────────────────────────────────────────┐</span>
+<span class="dm">│</span>                                              <span class="dm">│</span>
+<span class="dm">│</span>  <span class="sel">1  ▶  Start bridge (tap to card-in)</span>        <span class="dm">│</span>
+<span class="dm">│</span>  2  <span class="gy">+</span>   Add / assign a card                  <span class="dm">│</span>
+<span class="dm">│</span>  3  <span class="gy">-</span>   Remove a mapping                     <span class="dm">│</span>
+<span class="dm">│</span>  4  <span class="gy">⚙</span>   Edit settings                        <span class="dm">│</span>
+<span class="dm">│</span>  5  <span class="gy">◎</span>   Test: read a card                    <span class="dm">│</span>
+<span class="dm">│</span>  6  <span class="gy">▤</span>   List card readers                    <span class="dm">│</span>
+<span class="dm">│</span>  7  <span class="gy">✕</span>   Quit                                 <span class="dm">│</span>
+<span class="dm">│</span>                                              <span class="dm">│</span>
+<span class="dm">└──────────────────────────────────────────────┘</span></span></pre>
+    <div class="note">Same 7 choices, same order → the 12 `MenuCommandTests` keep passing. Arrow-key <span class="b">SelectionPrompt</span> retained; item numbers are decorative.</div>
+  </div>
+</div>
+
+<pre><span class="t"> <span class="dm">↑/↓ move</span>   <span class="dm">↵ select</span>   <span class="dm">q quit</span>     <span class="dm">config:</span> <span class="gy">%APPDATA%\CardInBridge\cardmap.json</span></span></pre>
+  </div>
+</div>
+<p class="caption"><b>Changes:</b> bare Rule → full app header (chip logo + gradient title + live status strip); map table moved into a titled zebra panel; menu items get icons and subtle numbering; persistent footer with hints + config path. Exact menu labels/order unchanged.</p>
+</section>
+
+<!-- ============ BRIDGE DASHBOARD ============ -->
+<section id="bridge" class="screen">
+<div class="term">
+  <div class="term-bar"><span class="dot d-r"></span><span class="dot d-y"></span><span class="dot d-g"></span>
+    <span class="term-title">CardInBridge — <b>bridge</b> · running <span class="gn">●</span></span></div>
+  <div class="term-body">
+
+<pre><span class="t">   <span class="b grad">CARD-IN  BRIDGE</span>                          <span class="dm">v2.4.0</span>
+   <span class="dm">●</span> <span class="gy">API</span> <span class="cy">connected</span> · spice2x launcher <span class="b">2.1.0.22</span>   <span class="dm">│</span> <span class="gy">reader</span> <span class="gn">✓</span> <span class="dm">│</span> <span class="gy">P1</span> <span class="dm">│</span> <span class="gy">3 mapped</span></span></pre>
+<div style="height:14px"></div>
+
+<div class="grid g2">
+  <div class="tile">
+    <h3>Status</h3>
+<pre><span class="t"><span class="dm">┌──────────────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="dot-gn">●</span> <span class="gy">API</span>        <span class="gn">connected</span>                    <span class="dm">│</span>
+<span class="dm">│</span> <span class="dm">  launcher</span>    spice2x 2.1.0.22                <span class="dm">│</span>
+<span class="dm">│</span> <span class="dot-gn">●</span> <span class="gy">Reader</span>     ACS ACR122U PICC Interface 0  <span class="dm">│</span>
+<span class="dm">│</span> <span class="dot-dm">◌</span> <span class="gy">Buzzer</span>     <span class="am">muted</span>                        <span class="dm">│</span>
+<span class="dm">│</span> <span class="gy">▍</span> <span class="gy">Player</span>     P1                            <span class="dm">│</span>
+<span class="dm">│</span> <span class="gy">▍</span> <span class="gy">Mappings</span>   3                             <span class="dm">│</span>
+<span class="dm">│</span> <span class="gy">◷</span> <span class="gy">Uptime</span>     00:12:34                       <span class="dm">│</span>
+<span class="dm">│</span> <span class="gy">⚡</span> <span class="gy">Taps</span>       7                             <span class="dm">│</span>
+<span class="dm">└──────────────────────────────────────────────┘</span></span></pre>
+    <div class="note">Driven by a new <span class="b">BridgeStatus</span> model pushed from `BridgeSession` — not string-parsed from the log. Connection failures flip the dot to <span class="rd">●</span> red with the error inline.</div>
+  </div>
+  <div class="tile">
+    <h3>Last tap</h3>
+<pre><span class="t"><span class="dm">┌──────────────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="gy">card</span>    <span class="b">Mine</span>                               <span class="dm">│</span>
+<span class="dm">│</span> <span class="gy">UID</span>     <span class="cy">04A2B3C4D5E6F7</span>                      <span class="dm">│</span>
+<span class="dm">│</span>         <span class="dm">↓</span>                                   <span class="dm">│</span>
+<span class="dm">│</span> <span class="gy">code</span>    <span class="vi">E0040001ABCDEF12</span>                      <span class="dm">│</span>
+<span class="dm">│</span> result  <span class="gn">✓ inserted OK (P1)</span>                  <span class="dm">│</span>
+<span class="dm">├──────────────────────────────────────────────┤</span>
+<span class="dm">│</span> <span class="gy">recent</span>                                      <span class="dm">│</span>
+<span class="dm">│</span> <span class="gn">✓</span> 04A2…   <span class="vi">E0040001ABCDEF12</span>                 <span class="dm">│</span>
+<span class="dm">│</span> <span class="gn">✓</span> 7A0D…   <span class="vi">E0040002AABBCCDD</span>                 <span class="dm">│</span>
+<span class="dm">│</span> <span class="rd">✗</span> 3F9E…   server rejected insert            <span class="dm">│</span>
+<span class="dm">└──────────────────────────────────────────────┘</span></span></pre>
+    <div class="note">Rolling list of the last ~4 taps. Failures stay red so a missed insert is spotted at a glance.</div>
+  </div>
+</div>
+
+<div style="height:14px"></div>
+<div class="tile">
+  <h3>Event log · full width</h3>
+<pre><span class="t"><span class="dm">┌────────────────────────────────────────────────────────────────────────────────┐</span>
+<span class="dm">│</span> 12:34:01  <span class="cy">[api]</span>   connected — spice2x launcher 2.1.0.22                        <span class="dm">│</span>
+<span class="dm">│</span> 12:34:05  <span class="am">[buzz]</span>  card-detection beep muted                                <span class="dm">│</span>
+<span class="dm">│</span> 12:46:12  <span class="mg">[tap]</span>   04A2B3C4D5E6F7 (Mine) → E0040001ABCDEF12                     <span class="dm">│</span>
+<span class="dm">│</span> 12:46:12  <span class="cy">[api]</span>   inserted E0040001ABCDEF12 <span class="gn">✓ OK</span>                                <span class="dm">│</span>
+<span class="dm">│</span> 12:47:00  <span class="am">[tap]</span>   UID 3F9E1C2A8B47D6 → <span class="rd">server rejected insert</span>                <span class="dm">│</span>
+<span class="dm">└────────────────────────────────────────────────────────────────────────────────┘</span></span></pre>
+  <div class="note">Timestamps + color-coded <span class="b">[api] [tap] [buzz] [bridge]</span> chips. `--log-file` still writes stripped plain text; `LiveLog`/`StripAnsi` unchanged.</div>
+</div>
+<pre><span class="t"> <span class="dm">[Ctrl+C]</span> stop bridge      <span class="dm">log →</span> <span class="gy">%APPDATA%\CardInBridge\bridge.log</span></span></pre>
+  </div>
+</div>
+<p class="caption"><b>Changes:</b> single scrolling panel → 3-pane live dashboard (re-rendered via `AnsiConsole.Live` as today, composed with Spectre <span class="b">Columns</span> + <span class="b">Rows</span>). Adds structure and state without losing the raw log.</p>
+</section>
+
+<!-- ============ SCAN ============ -->
+<section id="scan" class="screen">
+<div class="term">
+  <div class="term-bar"><span class="dot d-r"></span><span class="dot d-y"></span><span class="dot d-g"></span>
+    <span class="term-title">CardInBridge — <b>scan</b></span></div>
+  <div class="term-body">
+
+<pre><span class="t">   <span class="b grad">CARD-IN  BRIDGE</span>                          <span class="dm">v2.4.0</span>
+   <span class="gy">Scan — identify a card</span></span></pre>
+<pre><span class="t"><span class="dm">┌─ Reader ─────────────────────────────────────────────┐</span>
+<span class="dm">│</span>   <span class="cy">◎</span> <span class="b">scanning…</span>                                   <span class="dm">│</span>
+<span class="dm">│</span>   <span class="gy">ACS ACR122U PICC Interface 0</span>                   <span class="dm">│</span>
+<span class="dm">│</span>   <span class="dm">place a card on the reader (30 s)</span>              <span class="dm">│</span>
+<span class="dm">└────────────────────────────────────────────────────┘</span>
+ <span class="gn">✓ detected</span>  <span class="cy b">04A2B3C4D5E6F7</span>
+ <span class="gy">→ maps to</span>  <span class="vi b">E0040001ABCDEF12</span>  <span class="dm">(Mine)</span>
+ <span class="dm">(no mapping → grey hint, suggests `add`)</span></span></pre>
+  </div>
+</div>
+<p class="caption"><b>Changes:</b> spinner + reader shown inside a panel; result rendered as a two-line “detected → maps to” verdict with color semantics identical to today’s text.</p>
+</section>
+
+<!-- ============ ADD CARD ============ -->
+<section id="add" class="screen">
+<div class="term">
+  <div class="term-bar"><span class="dot d-r"></span><span class="dot d-y"></span><span class="dot d-g"></span>
+    <span class="term-title">CardInBridge — <b>add</b> · assign a card</span></div>
+  <div class="term-body">
+
+<pre><span class="t">   <span class="b grad">CARD-IN  BRIDGE</span>                          <span class="dm">v2.4.0</span>
+   <span class="gy">New mapping</span></span></pre>
+<pre><span class="t"><span class="dm">┌────────────────────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="am">STEP 1/3</span>   <span class="gy">tap the card on the reader (30 s)</span>   <span class="dm">│</span>
+<span class="dm">│</span>           <span class="cy">◎ waiting for card…</span>               <span class="dm">│</span>
+<span class="dm">└────────────────────────────────────────────────────┘</span>
+ <span class="gn">✓ UID</span>  <span class="cy b">04A2B3C4D5E6F7</span></span></pre>
+<pre><span class="t"><span class="dm">┌────────────────────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="am">STEP 2/3</span>   <span class="gy">target E004 code (16 hex)</span>          <span class="dm">│</span>
+<span class="dm">│</span>           <span class="cy">▌ E0040001ABCDEF12</span> <span class="gn">✓ valid</span>         <span class="dm">│</span>
+<span class="dm">└────────────────────────────────────────────────────┘</span></span></pre>
+<pre><span class="t"><span class="dm">┌────────────────────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="am">STEP 3/3</span>   <span class="gy">name (optional)</span>                    <span class="dm">│</span>
+<span class="dm">│</span>           <span class="cy">▌ Mine</span>                             <span class="dm">│</span>
+<span class="dm">└────────────────────────────────────────────────────┘</span>
+ <span class="gn">✓ saved</span>  <span class="cy b">04A2B3C4D5E6F7</span> <span class="gy">→</span> <span class="vi b">E0040001ABCDEF12</span>  <span class="dm">(Mine)</span></span></pre>
+  </div>
+</div>
+<p class="caption"><b>Changes:</b> prompts grouped as numbered steps so the user always knows where they are in the flow; same questions, same validation.</p>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="settings" class="screen">
+<div class="term">
+  <div class="term-bar"><span class="dot d-r"></span><span class="dot d-y"></span><span class="dot d-g"></span>
+    <span class="term-title">CardInBridge — <b>settings</b></span></div>
+  <div class="term-body">
+
+<pre><span class="t">   <span class="b grad">CARD-IN  BRIDGE</span>                          <span class="dm">v2.4.0</span>
+   <span class="gy">Edit settings — changes saved on exit</span></span></pre>
+<div class="grid" style="grid-template-columns:1fr 1fr 1fr;">
+  <div class="tile"><h3>Connection</h3>
+<pre><span class="t"><span class="dm"> API host     10.0.0.2</span>
+ <span class="dm">API port     13551</span>
+ <span class="dm">API pass     ••••••••</span></span></pre></div>
+  <div class="tile"><h3>Reader</h3>
+<pre><span class="t"><span class="dm"> Reader      ACS ACR122U</span>
+ <span class="dm">Buzzer      </span><span class="am">muted</span></span></pre></div>
+  <div class="tile"><h3>Gameplay</h3>
+<pre><span class="t"><span class="dm"> Player      P1</span>
+ <span class="dm"> Default     </span><span class="dm">&lt;none&gt;</span></span></pre></div>
+</div>
+<pre><span class="t"> <span class="gn">✓ settings saved</span>   <span class="dm">(reloads config, menu re-renders)</span></span></pre>
+  </div>
+</div>
+<p class="caption"><b>Changes:</b> prompts are grouped into Connection / Reader / Gameplay sections in a preview summary — same `ConfigEditor.Edit` questions underneath.</p>
+</section>
+
+<!-- ============ MAP / LIST ============ -->
+<section id="info" class="screen">
+<div class="term">
+  <div class="term-bar"><span class="dot d-r"></span><span class="dot d-y"></span><span class="dot d-g"></span>
+    <span class="term-title">CardInBridge — <b>map</b> / <b>list</b></span></div>
+  <div class="term-body">
+
+<pre><span class="t">   <span class="b grad">CARD-IN  BRIDGE</span>                          <span class="dm">v2.4.0</span>
+   <span class="gy">Card map + connection summary</span></span></pre>
+<div class="grid g2">
+  <div class="tile"><h3>Card map</h3>
+<pre><span class="t"><span class="dm">┌──────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="gy">NAME</span>     <span class="gy">UID</span>            <span class="gy">CODE</span>           <span class="dm">│</span>
+<span class="dm">├──────────────────────────────────────┤</span>
+<span class="dm">│</span> Mine     <span class="cy">04A2B3C4D5E6F7</span> <span class="vi">E0040001ABCD…</span> <span class="dm">│</span>
+<span class="dm">│</span> Guest    <span class="cy">3F9E1C2A8B47D6</span> <span class="vi">E0040001FFFF…</span> <span class="dm">│</span>
+<span class="dm">│</span> Ryu      <span class="cy">7A0D4C9E2B1F8A</span> <span class="vi">E0040002AABB…</span> <span class="dm">│</span>
+<span class="dm">└──────────────────────────────────────┘</span></span></pre></div>
+  <div class="tile"><h3>Settings</h3>
+<pre><span class="t"><span class="dm"> Setting        Value</span>
+ <span class="dm"> API host       10.0.0.2</span>
+ <span class="dm"> API port       13551</span>
+ <span class="dm"> API password   ••••••••</span>
+ <span class="dm"> Reader         ACS ACR122U</span>
+ <span class="dm"> Player         P1</span>
+ <span class="dm"> Default code   &lt;none&gt;</span>
+ <span class="dm"> Reader beep    </span><span class="am">muted</span>
+ <span class="dm"> Mappings       3</span></span></pre></div>
+</div>
+<pre><span class="t"><span class="dm">┌──────────────────────────────────────┐</span>
+<span class="dm">│</span> <span class="gy">READER</span>                     <span class="gy">USE</span>       <span class="dm">│</span>
+<span class="dm">├──────────────────────────────────────┤</span>
+<span class="dm">│</span> ACS ACR122U PICC Interface 0 <span class="gn">✓ (default)</span><span class="dm">│</span>
+<span class="dm">└──────────────────────────────────────┘</span></span></pre>
+  </div>
+</div>
+<p class="caption"><b>Changes:</b> `list`/`map` output reuses the same table styling + header as the menu; the chosen reader gets a green ✓ marker.</p>
+</section>
+
+<!-- ============ SHARED ============ -->
+<section id="shared" class="screen">
+<div class="term">
+  <div class="term-bar"><span class="dot d-r"></span><span class="dot d-y"></span><span class="dot d-g"></span>
+    <span class="term-title">CardInBridge — <b>shared building blocks</b></span></div>
+  <div class="term-body">
+
+<div class="grid g2">
+  <div class="tile"><h3>Feedback lines (Theme.Ok/Warn/Err)</h3>
+<pre><span class="t"> <span class="gn">✓ settings saved</span>
+ <span class="gn">✓ inserted E0040001ABCDEF12 (P1)</span>
+ <span class="am">⚠ no mapping — using default code</span>
+ <span class="rd">✖ could not reach spice2x</span>
+ <span class="dm">ℹ no cards mapped yet</span></span></pre></div>
+  <div class="tile"><h3>Log tags (tag → color)</h3>
+<pre><span class="t"> <span class="cy">[api]</span>    <span class="gy">connected</span>
+ <span class="mg">[tap]</span>    <span class="gy">UID → code</span>
+ <span class="am">[buzz]</span>   <span class="gy">beep muted</span>
+ <span class="vi">[bridge]</span> <span class="gy">stopped</span>
+ <span class="rd">[error]</span>  <span class="gy">reader offline</span></span></pre></div>
+</div>
+<div style="height:14px"></div>
+<div class="tile"><h3>Status dots</h3>
+<pre><span class="t"> <span class="dot-gn">●</span> connected     <span class="dot-dm">◌</span> idle/muted     <span class="dot-rd">●</span> error     <span class="dm">✕</span> disabled</span></pre></div>
+  </div>
+</div>
+<p class="caption"><b>Changes:</b> one consistent set of verbs/glyphs/colors used by every command. Implemented once in `Ui/Theme.cs`.</p>
+</section>
+
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  const screens = document.querySelectorAll('.screen');
+  function show(id){
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+    screens.forEach(s => s.classList.toggle('visible', s.id === id));
+  }
+  tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.tab)));
+</script>
+</body>
+</html>

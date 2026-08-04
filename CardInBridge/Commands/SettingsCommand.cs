@@ -15,12 +15,13 @@ public sealed class SettingsCommand : Command<SettingsCommand.Settings>
 
     public sealed override int Execute(CommandContext context, Settings settings)
     {
-        Branding.Bar();
+        Theme.Clear();
         var cfg = settings.LoadBridge();
+        Branding.Header(cfg);
 
         ConfigEditor.Edit(cfg);
         ConfigStore.Save(cfg, settings.Config);
-        AnsiConsole.MarkupLine("[green]Settings saved.[/]");
+        AnsiConsole.MarkupLine(Theme.Ok("Settings saved."));
         return 0;
     }
 }

@@ -16,17 +16,18 @@ public sealed class ScanCommand : AsyncCommand<ScanCommand.Settings>
 
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
     {
-        Branding.Header(Config.ConfigStore.DefaultPath);
+        Theme.Clear();
         var cfg = settings.LoadBridge();
+        Branding.Header(cfg);
 
         string? reader = ReaderPicker.Pick(cfg.Reader);
         if (reader is null)
         {
-            AnsiConsole.MarkupLine("[red]No card reader detected.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("No card reader detected."));
             return 1;
         }
 
-        AnsiConsole.MarkupLine($"Reader : [yellow]{reader}[/]");
+        AnsiConsole.MarkupLine($"Reader : [{Theme.Hex(Theme.Cyan)}]{reader}[/]");
         AnsiConsole.MarkupLine($"Scanning for a card ({settings.Timeout}s); place one on the reader…");
 
         string? uid = await AnsiConsole.Status()
@@ -36,19 +37,19 @@ public sealed class ScanCommand : AsyncCommand<ScanCommand.Settings>
 
         if (uid is null)
         {
-            AnsiConsole.MarkupLine("[grey]No card detected within the timeout.[/]");
+            AnsiConsole.MarkupLine(Theme.Info("No card detected within the timeout."));
             return 1;
         }
 
-        AnsiConsole.MarkupLine($"UID : [bold green]{uid}[/]");
+        AnsiConsole.MarkupLine($"UID : [{Theme.Hex(Theme.Green)}]{uid}[/]");
         var match = cfg.FindByUid(uid);
         if (match is null)
         {
-            AnsiConsole.MarkupLine("[grey]No mapping for this card yet — use [cyan]add[/] to assign one.[/]");
+            AnsiConsole.MarkupLine(Theme.Info("No mapping for this card yet — use add to assign one."));
         }
         else
         {
-            AnsiConsole.MarkupLine($"Maps to : [bold]{match.Code}[/] ({Branding.Esc(match.Name)})");
+            AnsiConsole.MarkupLine($"Maps to : [{Theme.Hex(Theme.Violet)}]{match.Code}[/] ({Branding.Esc(match.Name)})");
         }
         return 0;
     }

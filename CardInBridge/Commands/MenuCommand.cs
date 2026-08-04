@@ -25,13 +25,15 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
         bool quit = false;
         while (!quit)
         {
+            Theme.Clear();
             Branding.Bar();
             AnsiConsole.Write(Branding.MapTable(cfg));
             AnsiConsole.WriteLine();
 
             var choice = AnsiConsole.Prompt(
                 new SelectionPrompt<string>()
-                    .Title("What do you want to do?")
+                    .Title($"[{Theme.Hex(Theme.Grey)}]What do you want to do?[/]")
+                    .HighlightStyle(Theme.Style(Theme.Cyan, Decoration.Bold))
                     .AddChoices(
                         "Start bridge (tap to card-in)",
                         "Add / assign a card",
@@ -44,6 +46,7 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
             switch (choice)
             {
                 case "Start bridge (tap to card-in)":
+                    Theme.Clear();
                     await BridgeUi.RunAsync(cfg, null, cts.Token);
                     break;
                 case "Add / assign a card":
@@ -76,12 +79,12 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
         string? reader = ReaderPicker.Pick(cfg.Reader);
         if (reader is null)
         {
-            AnsiConsole.MarkupLine("[red]No card reader detected.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("No card reader detected."));
             return;
         }
 
-        AnsiConsole.MarkupLine($"Reader: [yellow]{reader}[/]");
-        AnsiConsole.MarkupLine("Place the card on the reader now (30s), or press Enter to type the UID manually.");
+        AnsiConsole.MarkupLine($"Reader: [{Theme.Hex(Theme.Cyan)}]{reader}[/]");
+        AnsiConsole.MarkupLine($"Place the card on the reader now (30s), or press Enter to type the UID manually.");
 
         string? uid = null;
         var deadline = DateTime.UtcNow.AddSeconds(30);
@@ -104,16 +107,16 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
 
         if (uid is null)
         {
-            AnsiConsole.MarkupLine("[grey]No card detected within 30s.[/]");
+            AnsiConsole.MarkupLine(Theme.Info("No card detected within 30s."));
             return;
         }
 
-        AnsiConsole.MarkupLine($"UID: [bold green]{uid}[/]");
+        AnsiConsole.MarkupLine($"UID: [{Theme.Hex(Theme.Green)}]{uid}[/]");
 
         string code = AnsiConsole.Ask<string>("Target E004 code (16 hex):").Trim().ToUpperInvariant();
         if (!BridgeConfig.IsValidCode(code))
         {
-            AnsiConsole.MarkupLine("[red]Invalid code — must be 16 hex characters. Aborting.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("Invalid code — must be 16 hex characters. Aborting."));
             return;
         }
 
@@ -121,20 +124,20 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
 
         var existing = cfg.FindByUid(uid);
         if (existing is not null)
-            AnsiConsole.MarkupLine($"[yellow]Replacing existing mapping[/] {existing.Code} ({Branding.Esc(existing.Name)}) for {uid}.");
+            AnsiConsole.MarkupLine($"{Theme.Warn("Replacing existing mapping")} {existing.Code} ({Branding.Esc(existing.Name)}) for {uid}.");
 
         cfg.Cards.RemoveAll(c => string.Equals(BridgeConfig.NormalizeUid(c.Uid), uid, StringComparison.Ordinal));
         cfg.Cards.Add(new CardEntry { Uid = uid, Code = code, Name = name });
         ConfigStore.Save(cfg, settings.Config);
 
-        AnsiConsole.MarkupLine($"Saved: [bold]{uid}[/] -> [bold]{code}[/]");
+        AnsiConsole.MarkupLine($"Saved: [{Theme.Hex(Theme.Cyan)}]{uid}[/] -> [{Theme.Hex(Theme.Violet)}]{code}[/]");
     }
 
     private static void RemoveCard(BridgeConfig cfg, Settings settings)
     {
         if (cfg.Cards.Count == 0)
         {
-            AnsiConsole.MarkupLine("[grey]No mappings yet.[/]");
+            AnsiConsole.MarkupLine(Theme.Info("No mappings yet."));
             return;
         }
 
@@ -146,7 +149,7 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
 
         cfg.Cards.RemoveAll(c => string.Equals(BridgeConfig.NormalizeUid(c.Uid), choice.Uid, StringComparison.Ordinal));
         ConfigStore.Save(cfg, settings.Config);
-        AnsiConsole.MarkupLine("Removed.");
+        AnsiConsole.MarkupLine(Theme.Ok("Removed."));
     }
 
     private static void ShowReaders()
@@ -154,12 +157,15 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
         var readers = ReaderPicker.ListReadersSource();
         if (readers.Count == 0)
         {
-            AnsiConsole.MarkupLine("[red]No smart-card readers detected.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("No smart-card readers detected."));
             return;
         }
-        var table = new Table().AddColumn(new TableColumn("Reader"));
+        var table = new Table()
+            .Border(TableBorder.Rounded)
+            .BorderStyle(Theme.Style(Theme.Border))
+            .AddColumn(new TableColumn(new Markup($"[{Theme.Hex(Theme.Grey)}]Reader[/]")));
         foreach (var reader in readers)
-            table.AddRow(Branding.Esc(reader));
+            table.AddRow($"[{Theme.Hex(Theme.Grey)}]{Branding.Esc(reader)}[/]");
         AnsiConsole.Write(table);
     }
 
@@ -168,11 +174,11 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
         string? reader = ReaderPicker.Pick(cfg.Reader);
         if (reader is null)
         {
-            AnsiConsole.MarkupLine("[red]No card reader detected.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("No card reader detected."));
             return;
         }
 
-        AnsiConsole.MarkupLine($"Reader: [yellow]{reader}[/]");
+        AnsiConsole.MarkupLine($"Reader: [{Theme.Hex(Theme.Cyan)}]{reader}[/]");
         AnsiConsole.MarkupLine("Tap a card (30s timeout)…");
 
         string? uid = AnsiConsole.Status()
@@ -181,14 +187,14 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
 
         if (uid is null)
         {
-            AnsiConsole.MarkupLine("[grey]No card detected within 30s.[/]");
+            AnsiConsole.MarkupLine(Theme.Info("No card detected within 30s."));
             return;
         }
 
-        AnsiConsole.MarkupLine($"UID: [bold green]{uid}[/]");
+        AnsiConsole.MarkupLine($"UID: [{Theme.Hex(Theme.Green)}]{uid}[/]");
         var match = cfg.FindByUid(uid);
         AnsiConsole.MarkupLine(match is null
-            ? "[grey]No mapping for this card yet.[/]"
-            : $"Maps to: [bold]{match.Code}[/] ({Branding.Esc(match.Name)})");
+            ? Theme.Info("No mapping for this card yet.")
+            : $"Maps to: [{Theme.Hex(Theme.Violet)}]{match.Code}[/] ({Branding.Esc(match.Name)})");
     }
 }

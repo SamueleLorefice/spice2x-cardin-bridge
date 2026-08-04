@@ -14,24 +14,29 @@ public sealed class ListCommand : Command<ListCommand.Settings>
 
     public sealed override int Execute(CommandContext context, Settings settings)
     {
+        Theme.Clear();
         Branding.Bar();
 
         var readers = ReaderPicker.ListReadersSource();
         if (readers.Count == 0)
         {
-            AnsiConsole.MarkupLine("[red]No smart-card readers detected.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("No smart-card readers detected."));
             return 1;
         }
 
         var table = new Table()
-            .AddColumn(new TableColumn("Reader"))
-            .AddColumn(new TableColumn("Use"));
+            .Border(TableBorder.Rounded)
+            .BorderStyle(Theme.Style(Theme.Border))
+            .AddColumn(new TableColumn(new Markup($"[{Theme.Hex(Theme.Grey)}]Reader[/]")))
+            .AddColumn(new TableColumn(new Markup($"[{Theme.Hex(Theme.Grey)}]Use[/]")));
 
         string? picked = ReaderPicker.Pick(settings.LoadBridge().Reader);
         foreach (var reader in readers)
         {
             bool isPicked = string.Equals(reader, picked, StringComparison.Ordinal);
-            table.AddRow(Branding.Esc(reader), isPicked ? "[green]✓ (default)[/]" : "");
+            table.AddRow(
+                $"[{Theme.Hex(Theme.Grey)}]{Branding.Esc(reader)}[/]",
+                isPicked ? $"[{Theme.Hex(Theme.Green)}]✓ (default)[/]" : "");
         }
 
         AnsiConsole.Write(table);

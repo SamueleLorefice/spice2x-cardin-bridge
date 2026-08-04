@@ -22,6 +22,7 @@ public sealed class AddCommand : Command<AddCommand.Settings>
 
     public sealed override int Execute(CommandContext context, Settings settings)
     {
+        Theme.Clear();
         var cfg = settings.LoadBridge();
 
         string uid = BridgeConfig.NormalizeUid(settings.Uid);
@@ -29,20 +30,20 @@ public sealed class AddCommand : Command<AddCommand.Settings>
 
         if (!BridgeConfig.IsValidCode(code))
         {
-            AnsiConsole.MarkupLine("[red]Code must be exactly 16 hex characters.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("Code must be exactly 16 hex characters."));
             return 2;
         }
 
         var existing = cfg.FindByUid(uid);
         if (existing is not null)
-            AnsiConsole.MarkupLine($"[yellow]Replacing existing mapping[/] {existing.Code} ({Branding.Esc(existing.Name)}) for {uid}.");
+            AnsiConsole.MarkupLine($"{Theme.Warn("Replacing existing mapping")} {existing.Code} ({Branding.Esc(existing.Name)}) for {uid}.");
 
         cfg.Cards.RemoveAll(c => string.Equals(BridgeConfig.NormalizeUid(c.Uid), uid, StringComparison.Ordinal));
         cfg.Cards.Add(new CardEntry { Uid = uid, Code = code, Name = settings.Name ?? "" });
         ConfigStore.Save(cfg, settings.Config);
 
         string nameSuffix = string.IsNullOrEmpty(settings.Name) ? "" : $" ({Branding.Esc(settings.Name!)})";
-        AnsiConsole.MarkupLine($"Saved: [bold]{uid}[/] -> [bold]{code}[/]{nameSuffix}");
+        AnsiConsole.MarkupLine($"Saved: [{Theme.Hex(Theme.Cyan)}]{uid}[/] -> [{Theme.Hex(Theme.Violet)}]{code}[/]{nameSuffix}");
         return 0;
     }
 }

@@ -16,6 +16,7 @@ public sealed class BuzzCommand : Command<BuzzCommand.Settings>
 
     public sealed override int Execute(CommandContext context, Settings settings)
     {
+        Theme.Clear();
         Branding.Bar();
 
         bool enable;
@@ -25,7 +26,7 @@ public sealed class BuzzCommand : Command<BuzzCommand.Settings>
             enable = false;
         else
         {
-            AnsiConsole.MarkupLine("[red]Usage: buzz <on|off>[/]");
+            AnsiConsole.MarkupLine(Theme.Err("Usage: buzz <on|off>"));
             return 2;
         }
 
@@ -33,12 +34,12 @@ public sealed class BuzzCommand : Command<BuzzCommand.Settings>
         string? reader = ReaderPicker.Pick(cfg.Reader);
         if (reader is null)
         {
-            AnsiConsole.MarkupLine("[red]No card reader detected.[/]");
+            AnsiConsole.MarkupLine(Theme.Err("No card reader detected."));
             return 1;
         }
 
         var (ok, message) = WinSCard.SetCardDetectionBuzz(reader, enable);
-        AnsiConsole.MarkupLine(ok ? $"[green]{Branding.Esc(message)}[/]" : $"[red]{Branding.Esc(message)}[/]");
+        AnsiConsole.MarkupLine(ok ? Theme.Ok(Branding.Esc(message)) : Theme.Err(Branding.Esc(message)));
         return ok ? 0 : 1;
     }
 }

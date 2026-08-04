@@ -15,7 +15,7 @@ public sealed class BridgeCommand : AsyncCommand<BridgeCommand.Settings>
 
     public override async Task<int> ExecuteAsync(CommandContext context, Settings settings)
     {
-        Branding.Header(Config.ConfigStore.DefaultPath);
+        Theme.Clear();
         var cfg = settings.LoadBridge();
 
         var cts = new CancellationTokenSource();

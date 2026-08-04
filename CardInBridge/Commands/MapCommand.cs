@@ -13,8 +13,9 @@ public sealed class MapCommand : Command<MapCommand.Settings>
 
     public sealed override int Execute(CommandContext context, Settings settings)
     {
-        Branding.Header(Config.ConfigStore.DefaultPath);
+        Theme.Clear();
         var cfg = settings.LoadBridge();
+        Branding.Header(cfg);
 
         AnsiConsole.Write(Branding.MapTable(cfg));
         AnsiConsole.WriteLine();
