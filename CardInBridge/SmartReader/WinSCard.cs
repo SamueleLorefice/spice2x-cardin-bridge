@@ -1,8 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
 namespace CardInBridge.SmartReader;
 
 /// <summary>Thin P/Invoke wrapper around winscard.dll (Windows Smart Card / PC/SC).</summary>
+[ExcludeFromCodeCoverage]
 public static partial class WinSCard
 {
     public const uint SCARD_S_SUCCESS = 0x00000000;

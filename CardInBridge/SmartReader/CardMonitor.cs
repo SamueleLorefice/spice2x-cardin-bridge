@@ -1,6 +1,17 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
 namespace CardInBridge.SmartReader;
+
+/// <summary>Abstraction over a running card-present monitor so the bridge logic is testable.</summary>
+internal interface ICardMonitor : IDisposable
+{
+    /// <summary>The reader name being monitored.</summary>
+    string Reader { get; }
+
+    /// <summary>Runs until the monitor is disposed or <paramref name="token"/> is cancelled.</summary>
+    Task RunAsync(Func<string?, CancellationToken, Task> onCard, Action onRemoved, CancellationToken token);
+}
 
 /// <summary>
 /// Monitors a PC/SC reader for card present/removed transitions. Every transition is
@@ -8,7 +19,8 @@ namespace CardInBridge.SmartReader;
 /// <paramref name="onCard"/> fires once per tap with the card UID (hex, may be null if the
 /// UID could not be read).
 /// </summary>
-public sealed class CardMonitor : IDisposable
+[ExcludeFromCodeCoverage]
+public sealed class CardMonitor : ICardMonitor
 {
     private readonly string _reader;
     private readonly IntPtr _context;
@@ -64,7 +76,7 @@ public sealed class CardMonitor : IDisposable
 
                 if (rc != WinSCard.SCARD_S_SUCCESS)
                 {
-                    _log($"[reader] SCardGetStatusChange failed: 0x{rc:X8} ({Describe(rc)}) — retrying");
+                    _log($"[[reader]] SCardGetStatusChange failed: 0x{rc:X8} ({Describe(rc)}) — retrying");
                     WaitOrCancel(TimeSpan.FromSeconds(2), token);
                     states[0].dwCurrentState = WinSCard.SCARD_STATE_UNAWARE;
                     continue;
@@ -77,7 +89,7 @@ public sealed class CardMonitor : IDisposable
 
                 if (unavailable)
                 {
-                    _log($"[reader] '{_reader}' is unavailable or has been removed");
+                    _log($"[[reader]] '{_reader}' is unavailable or has been removed");
                     WaitOrCancel(TimeSpan.FromSeconds(2), token);
                 }
                 else if (changed)
@@ -88,13 +100,13 @@ public sealed class CardMonitor : IDisposable
                         WaitOrCancel(TimeSpan.FromMilliseconds(250), token);
                         string? uid = WinSCard.ReadUid(_reader);
                         _log(uid is null
-                            ? "[reader] card present, but UID could not be read"
-                            : $"[reader] card present: UID {uid}");
+                            ? "[[reader]] card present, but UID could not be read"
+                            : $"[[reader]] card present: UID {uid}");
                         onCard(uid, token).GetAwaiter().GetResult();
                     }
                     else if (!present && _lastPresent)
                     {
-                        _log("[reader] card removed");
+                        _log("[[reader]] card removed");
                         onRemoved();
                     }
                 }

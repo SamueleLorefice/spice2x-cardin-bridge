@@ -96,7 +96,7 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
                 uid = BridgeConfig.NormalizeUid(uid);
                 break;
             }
-            uid = WinSCard.ReadUid(reader);
+            uid = ReaderPicker.ReadUidSource(reader);
             if (uid is not null)
                 break;
             Thread.Sleep(250);
@@ -151,7 +151,7 @@ public sealed class MenuCommand : AsyncCommand<MenuCommand.Settings>
 
     private static void ShowReaders()
     {
-        var readers = WinSCard.ListReaders();
+        var readers = ReaderPicker.ListReadersSource();
         if (readers.Count == 0)
         {
             AnsiConsole.MarkupLine("[red]No smart-card readers detected.[/]");

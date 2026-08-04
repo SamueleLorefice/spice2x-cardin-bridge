@@ -17,18 +17,20 @@ public static class ConfigStore
     /// If the new location has no config yet but the legacy one does, copy it over once.
     /// Returns <see langword="true"/> when a migration happened.
     /// </summary>
-    public static bool MigrateFromLegacy()
+    public static bool MigrateFromLegacy() => MigrateFromLegacy(LegacyPath, DefaultPath);
+
+    internal static bool MigrateFromLegacy(string legacyPath, string targetPath)
     {
         try
         {
-            if (File.Exists(DefaultPath) || !File.Exists(LegacyPath))
+            if (File.Exists(targetPath) || !File.Exists(legacyPath))
                 return false;
 
-            var dir = Path.GetDirectoryName(DefaultPath);
+            var dir = Path.GetDirectoryName(targetPath);
             if (!string.IsNullOrEmpty(dir))
                 Directory.CreateDirectory(dir);
 
-            File.Copy(LegacyPath, DefaultPath, overwrite: false);
+            File.Copy(legacyPath, targetPath, overwrite: false);
             return true;
         }
         catch

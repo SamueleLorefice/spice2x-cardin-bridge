@@ -5,6 +5,25 @@ using Spectre.Console;
 
 namespace CardInBridge.Services;
 
+/// <summary>Abstraction over the spice2x card-insert call so the bridge logic is testable.</summary>
+internal interface ICardInserter : IAsyncDisposable
+{
+    Task InsertAsync(int player, string code, CancellationToken ct);
+}
+
+/// <summary>Default <see cref="ICardInserter"/> backed by a real <see cref="SpiceClient"/>.</summary>
+internal sealed class SpiceClientInserter : ICardInserter
+{
+    private readonly SpiceClient _client;
+
+    public SpiceClientInserter(SpiceClient client) => _client = client;
+
+    public Task InsertAsync(int player, string code, CancellationToken ct) =>
+        _client.Card.InsertAsync(player, code, ct);
+
+    public ValueTask DisposeAsync() => _client.DisposeAsync();
+}
+
 /// <summary>
 /// Runs the card-in bridge: watches the reader and, on each tap, maps the physical card
 /// UID to an e-AMUSEMENT code and inserts it into the game through the spice2x API.
@@ -13,31 +32,52 @@ public sealed class BridgeSession
 {
     private readonly BridgeConfig _cfg;
     private readonly Action<string> _log;
+    private readonly Func<BridgeConfig, ICardInserter> _clientFactory;
+    private readonly Func<string, Action<string>, ICardMonitor> _monitorFactory;
 
     public BridgeSession(BridgeConfig cfg, Action<string> log)
+        : this(cfg, log, null, null)
+    {
+    }
+
+    internal BridgeSession(
+        BridgeConfig cfg,
+        Action<string> log,
+        Func<BridgeConfig, ICardInserter>? clientFactory,
+        Func<string, Action<string>, ICardMonitor>? monitorFactory)
     {
         _cfg = cfg;
         _log = log;
+        _clientFactory = clientFactory ?? DefaultClientFactory;
+        _monitorFactory = monitorFactory ?? DefaultMonitorFactory;
     }
+
+    internal static ICardInserter DefaultClientFactory(BridgeConfig cfg)
+    {
+        var client = new SpiceClient(cfg.ApiHost, cfg.ApiPort, string.IsNullOrEmpty(cfg.ApiPassword) ? null : cfg.ApiPassword);
+        return new SpiceClientInserter(client);
+    }
+
+    private static ICardMonitor DefaultMonitorFactory(string reader, Action<string> log) =>
+        new CardMonitor(reader, log);
 
     public async Task<int> RunAsync(CancellationToken ct)
     {
         string? reader = ReaderPicker.Pick(_cfg.Reader);
         if (reader is null)
         {
-            var readers = WinSCard.ListReaders();
-            _log("[error] No compatible card reader detected.");
+            var readers = ReaderPicker.ListReadersSource();
+            _log("[[error]] No compatible card reader detected.");
             foreach (var r in readers)
                 _log($"  - {r}");
             _log("Set one in the config ('reader') or run the settings command.");
             return 1;
         }
 
-        string password = string.IsNullOrEmpty(_cfg.ApiPassword) ? "" : _cfg.ApiPassword;
-        await using var client = new SpiceClient(_cfg.ApiHost, _cfg.ApiPort, password.Length == 0 ? null : password);
+        await using var client = _clientFactory(_cfg);
 
         _log($"Reader : [yellow]{Markup.Escape(reader)}[/]");
-        _log($"API    : {_cfg.ApiHost}:{_cfg.ApiPort}{(password.Length == 0 ? "" : " (password set)")}");
+        _log($"API    : {_cfg.ApiHost}:{_cfg.ApiPort}{(string.IsNullOrEmpty(_cfg.ApiPassword) ? "" : " (password set)")}");
         _log($"Player : {(_cfg.Player == 0 ? "P1" : "P2")}");
         _log($"Cards  : {_cfg.Cards.Count} mapped, default={(string.IsNullOrEmpty(_cfg.DefaultCode) ? "<none>" : _cfg.DefaultCode)}");
         _log($"Buzzer : {(_cfg.MuteBuzzer ? "[yellow]muted[/]" : "[grey]on (default)[/]")}");
@@ -53,7 +93,7 @@ public sealed class BridgeSession
         }
         _log("Bridge running. [bold]Tap a card[/] on the reader. Ctrl+C to stop.");
 
-        using var monitor = new CardMonitor(reader, _log);
+        using var monitor = _monitorFactory(reader, _log);
 
         try
         {
@@ -66,15 +106,15 @@ public sealed class BridgeSession
         {
         }
 
-        _log("[bridge] stopped.");
+        _log("[[bridge]] stopped.");
         return 0;
     }
 
-    private async Task HandleTapAsync(SpiceClient client, string? uid, CancellationToken ct)
+    internal async Task HandleTapAsync(ICardInserter client, string? uid, CancellationToken ct)
     {
         if (uid is null)
         {
-            _log("[tap] card detected, but its UID could not be read.");
+            _log("[[tap]] card detected, but its UID could not be read.");
             return;
         }
 
@@ -83,34 +123,34 @@ public sealed class BridgeSession
         if (code is null && !string.IsNullOrEmpty(_cfg.DefaultCode))
         {
             code = _cfg.DefaultCode;
-            _log($"[tap] UID {uid} (no mapping → using default) -> {Markup.Escape(code)}");
+            _log($"[[tap]] UID {uid} (no mapping → using default) -> {Markup.Escape(code)}");
         }
         else if (code is null)
         {
-            _log($"[tap] UID {uid} has no mapping and no default → nothing inserted. Add it via [cyan]add[/].");
+            _log($"[[tap]] UID {uid} has no mapping and no default → nothing inserted. Add it via [cyan]add[/].");
             return;
         }
         else
         {
-            _log($"[tap] UID {uid} ({Markup.Escape(entry!.Name)}) -> {Markup.Escape(code)}");
+            _log($"[[tap]] UID {uid} ({Markup.Escape(entry!.Name)}) -> {Markup.Escape(code)}");
         }
 
         try
         {
-            await client.Card.InsertAsync(_cfg.Player, code, ct);
-            _log($"[api] inserted {Markup.Escape(code)} [green]OK[/]");
+            await client.InsertAsync(_cfg.Player, code, ct);
+            _log($"[[api]] inserted {Markup.Escape(code)} [green]OK[/]");
         }
         catch (SpiceApiException ex)
         {
-            _log($"[api] server rejected insert: {ex.Message}");
+            _log($"[[api]] server rejected insert: {Markup.Escape(ex.Message)}");
         }
         catch (SpiceConnectionException ex)
         {
-            _log($"[red]insert failed[/]: {ex.Message}");
+            _log($"[red]insert failed[/]: {Markup.Escape(ex.Message)}");
         }
         catch (Exception ex)
         {
-            _log($"[red]insert failed[/]: {ex.Message}");
+            _log($"[red]insert failed[/]: {Markup.Escape(ex.Message)}");
         }
     }
 }

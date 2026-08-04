@@ -16,7 +16,7 @@ public sealed class ListCommand : Command<ListCommand.Settings>
     {
         Branding.Bar();
 
-        var readers = WinSCard.ListReaders();
+        var readers = ReaderPicker.ListReadersSource();
         if (readers.Count == 0)
         {
             AnsiConsole.MarkupLine("[red]No smart-card readers detected.[/]");

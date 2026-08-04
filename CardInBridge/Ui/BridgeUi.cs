@@ -40,7 +40,7 @@ public static class BridgeUi
         return await bridgeTask;
     }
 
-    private static Panel MakePanel(LiveLog log)
+    internal static Panel MakePanel(LiveLog log)
     {
         var body = log.Snapshot().Length == 0
             ? new Markup("[grey]starting…[/]")
@@ -54,7 +54,13 @@ public static class BridgeUi
     }
 
     private static readonly System.Text.RegularExpressions.Regex AnsiPattern =
-        new(@"(\[\/?\w+(?:\s[\w=#]+)*\]|\[\])", System.Text.RegularExpressions.RegexOptions.Compiled);
+        new(@"\[\/?(?:\w+(?:\s[\w=#]+)*)?\]", System.Text.RegularExpressions.RegexOptions.Compiled);
 
-    private static string StripAnsi(string line) => AnsiPattern.Replace(line, "");
+    internal static string StripAnsi(string line)
+    {
+        // Protect escaped literal brackets ([[..]]), strip real markup tags, then restore.
+        line = line.Replace("[[", "\u0001").Replace("]]", "\u0002");
+        line = AnsiPattern.Replace(line, "");
+        return line.Replace("\u0001", "[").Replace("\u0002", "]");
+    }
 }

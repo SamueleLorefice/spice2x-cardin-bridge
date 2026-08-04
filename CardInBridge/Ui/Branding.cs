@@ -41,7 +41,7 @@ public static class Branding
 
     public static string ReaderStatus(BridgeConfig cfg)
     {
-        var readers = SmartReader.WinSCard.ListReaders();
+        var readers = SmartReader.ReaderPicker.ListReadersSource();
         string reader = SmartReader.ReaderPicker.Pick(cfg.Reader) ?? "(none)";
         return $"Readers: {readers.Count} detected → using [yellow]{reader}[/]";
     }

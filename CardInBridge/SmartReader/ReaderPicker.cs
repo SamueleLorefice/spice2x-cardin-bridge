@@ -3,13 +3,19 @@ namespace CardInBridge.SmartReader;
 /// <summary>Selects a reader to use, preferring an explicit config value or an ACR122U.</summary>
 public static class ReaderPicker
 {
+    /// <summary>Test seam: the source of the live reader list.</summary>
+    internal static Func<List<string>> ListReadersSource = WinSCard.ListReaders;
+
+    /// <summary>Test seam: reads a card UID from a reader.</summary>
+    internal static Func<string, string?> ReadUidSource = WinSCard.ReadUid;
+
     /// <summary>
     /// Returns the reader most appropriate for the bridge: the configured one if it
     /// matches a live reader, otherwise the first ACR122U, otherwise the only reader.
     /// </summary>
     public static string? Pick(string? configured)
     {
-        var readers = WinSCard.ListReaders();
+        var readers = ListReadersSource();
         if (readers.Count == 0)
             return null;
 
@@ -33,7 +39,7 @@ public static class ReaderPicker
         var deadline = DateTime.UtcNow.AddSeconds(seconds);
         while (DateTime.UtcNow < deadline)
         {
-            string? uid = WinSCard.ReadUid(reader);
+            string? uid = ReadUidSource(reader);
             if (uid is not null)
                 return uid;
             heartbeat?.Invoke();
